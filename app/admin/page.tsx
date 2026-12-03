@@ -61,6 +61,7 @@ export default function AdminDashboardPage() {
     orders: 0, pending: 0, products: 0, activeProducts: 0, lowStockCount: 0,
     customers: 0, reviews: 0, coupons: 0, employees: 0, revenue: 0,
     monthlyRevenue: 0, previousMonthRevenue: 0, paidOrders: 0, monthlyOrders: 0,
+    paymentAuditCount: 0, paymentAuditPaise: 0,
   })
   const [salesTrend, setSalesTrend] = useState<{ label: string; revenue: number }[]>([])
   const [myTasks, setMyTasks] = useState<{ id: string; title: string; description: string | null; status: "todo" | "in_progress" | "submitted" | "needs_changes" | "done"; priority: "low" | "normal" | "high"; due_date: string | null; created_at: string; submitted_at?: string | null; review_note?: string | null }[]>([])
@@ -116,6 +117,8 @@ export default function AdminDashboardPage() {
       let previousMonthRevenue = 0
       let paidOrders = 0
       let monthlyOrders = 0
+      let paymentAuditCount = 0
+      let paymentAuditPaise = 0
       let coupons = 0
       let employees = 0
       if (currentRole === "admin" || allowSalesAnalytics) {
@@ -159,6 +162,9 @@ export default function AdminDashboardPage() {
         monthlyRevenue = paid.reduce((sum, row) => { const stamp = collectedAt(row); return stamp && new Date(stamp) >= monthStart && new Date(stamp) <= now ? sum + Number(row.total_paise || 0) : sum }, 0)
         previousMonthRevenue = paid.reduce((sum, row) => { const stamp = collectedAt(row); return stamp && new Date(stamp) >= previousMonthStart && new Date(stamp) < monthStart ? sum + Number(row.total_paise || 0) : sum }, 0)
         paidOrders = paid.length
+        const missingCollectionStamp = paid.filter((row) => !collectedAt(row))
+        paymentAuditCount = missingCollectionStamp.length
+        paymentAuditPaise = missingCollectionStamp.reduce((sum, row) => sum + Number(row.total_paise || 0), 0)
         monthlyOrders = paid.filter((row) => { const stamp = collectedAt(row); return stamp && new Date(stamp) >= monthStart && new Date(stamp) <= now }).length
         setSalesTrend(Array.from({ length: 6 }, (_, index) => {
           const month = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1)
@@ -196,6 +202,8 @@ export default function AdminDashboardPage() {
         previousMonthRevenue,
         paidOrders,
         monthlyOrders,
+        paymentAuditCount,
+        paymentAuditPaise,
       })
     } catch (err) {
       setError(err instanceof Error ? `Could not load dashboard data: ${err.message}` : "Could not load dashboard data.")
@@ -281,6 +289,19 @@ export default function AdminDashboardPage() {
     { label: "Customer reviews", value: metrics.reviews.toLocaleString("en-IN"), hint: "All submitted reviews", icon: Star, color: "text-violet-300", tint: "bg-violet-300/10" },
   ]
 
+  const paymentAuditNotice = (role === "admin" || canViewSalesAnalytics) && metrics.paymentAuditCount > 0 ? (
+    <div className="mb-5 flex flex-col gap-3 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-200" />
+        <div>
+          <p className="text-sm font-semibold text-amber-100">Payment records need reconciliation</p>
+          <p className="mt-1 text-xs leading-5 text-amber-100/65">{metrics.paymentAuditCount} paid order(s), totaling {money(metrics.paymentAuditPaise)}, have no collection timestamp. They are included in lifetime paid sales but excluded from date-based collections.</p>
+        </div>
+      </div>
+      <Link href="/admin/orders" className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full border border-amber-200/25 px-4 text-xs font-semibold text-amber-100 hover:bg-amber-200/10">Review orders <ArrowRight className="ml-2 size-3.5" /></Link>
+    </div>
+  ) : null
+
   const shortcuts = [
     { title: "Order management", desc: "Payments, COD approvals, fulfilment and tracking", href: "/admin/orders", icon: ShoppingBag, adminOnly: false, tag: metrics.pending ? `${metrics.pending} pending` : "Up to date" },
     { title: "Products & inventory", desc: "Edit listings, prices, stock and visibility", href: "/admin/products", icon: Boxes, adminOnly: false, tag: `${metrics.lowStockCount} low stock` },
@@ -329,6 +350,7 @@ export default function AdminDashboardPage() {
 {myTasks.length ? <div className="mt-4 space-y-2">{myTasks.slice(0,4).map((task)=><Link href="/admin/tasks" key={task.id} className="flex flex-col gap-2 rounded-xl border border-white/[0.07] p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="truncate text-sm font-medium">{task.title}</p><p className="mt-1 line-clamp-2 text-xs text-white/40">{task.description || "No extra instructions"}{task.due_date ? " · Due "+new Date(task.due_date+"T12:00:00").toLocaleDateString("en-IN") : ""}{task.review_note ? " · Admin feedback: "+task.review_note : ""}</p></div><span className="rounded-full bg-white/5 px-2.5 py-1 text-[10px] text-white/65">{task.status==="done"?"Approved":task.status==="submitted"?"Awaiting approval":task.status==="needs_changes"?"Changes requested":task.status==="in_progress"?"In progress":"To do"} · {task.priority}</span></Link>)}</div> : <p className="mt-4 rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-white/45">No tasks assigned yet. New work will appear here.</p>}
 </section>}
 
+          {paymentAuditNotice}
           <section className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
             {metricCards.map((metric) => <article key={metric.label} className="rounded-2xl border border-white/[0.08] bg-[#101112] p-5 transition hover:border-white/[0.14]"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-white/45">{metric.label}</p><p className="mt-3 text-2xl font-semibold tracking-tight sm:text-[28px]">{metric.value}</p></div><div className={`grid size-11 place-items-center rounded-xl ${metric.tint} ${metric.color}`}><metric.icon className="size-5" /></div></div><p className="mt-3 text-[11px] text-white/35">{metric.hint}</p></article>)}
           </section>
