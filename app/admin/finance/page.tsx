@@ -25,7 +25,7 @@ type Expense = {
   reference_code: string | null
   created_at: string
 }
-type OrderItemCostRow = { order_id: string; quantity: number; costed_quantity: number; unit_cost_paise: number | null }
+type OrderCostSummary = { order_id: string; total_units: number; costed_units: number; uncosted_units: number; cost_of_goods_paise: number }
 type ReturnFinanceRow = {
   id: string
   order_id: string
@@ -60,7 +60,7 @@ export default function FinanceReportsPage() {
   const [orders, setOrders] = useState<OrderFinanceRow[]>([])
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [returnRows, setReturnRows] = useState<ReturnFinanceRow[]>([])
-  const [costSnapshots, setCostSnapshots] = useState<OrderItemCostRow[]>([])
+  const [costSummaries, setCostSummaries] = useState<OrderCostSummary[]>([])
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [fromDate, setFromDate] = useState(startOfMonth)
@@ -133,23 +133,19 @@ export default function FinanceReportsPage() {
         }
         setExpenses(expenseRows)
 
-        const itemCostRows: OrderItemCostRow[] = []
-        for (let offset = 0; ; offset += pageSize) {
-          const { data, error: itemError } = await supabase
-            .from("order_item_cost_snapshots")
-            .select("order_id,quantity,costed_quantity,unit_cost_paise")
-            .order("order_id", { ascending: true })
-            .order("id", { ascending: true })
-            .range(offset, offset + pageSize - 1)
-          if (itemError) throw itemError
-          const page = (data ?? []) as OrderItemCostRow[]
-          itemCostRows.push(...page)
-          if (page.length < pageSize) break
+        const costSummaryRows: OrderCostSummary[] = []
+        for (let offset = 0; offset < orderRows.length; offset += pageSize) {
+          const orderIds = orderRows.slice(offset, offset + pageSize).map(order => order.id)
+          const { data, error: costError } = await supabase.rpc("get_finance_order_cost_summary", {
+            p_order_ids: orderIds,
+          })
+          if (costError) throw costError
+          costSummaryRows.push(...((data ?? []) as OrderCostSummary[]))
         }
-        setCostSnapshots(itemCostRows)
+        setCostSummaries(costSummaryRows)
       } else {
         setExpenses([])
-        setCostSnapshots([])
+        setCostSummaries([])
       }
     } catch (err) {
       setError(`Could not load finance reports. Confirm the business growth migration and financial permissions. ${friendlyError(err)}`)
@@ -214,11 +210,10 @@ export default function FinanceReportsPage() {
   }), [orders, fromDate, toDate])
   const collectedPaise = eligibleOrders.reduce((sum, order) => sum + Number(order.total_paise || 0), 0)
   const eligibleOrderIds = new Set(eligibleOrders.map(order => order.id))
-  const eligibleCostItems = costSnapshots.filter(item => eligibleOrderIds.has(item.order_id))
-  const costedItems = eligibleCostItems.filter(item => item.unit_cost_paise != null && Number(item.costed_quantity || 0) > 0)
-  const costOfGoodsPaise = costedItems.reduce((sum, item) => sum + Number(item.unit_cost_paise || 0) * Number(item.costed_quantity || 0), 0)
-  const costedUnits = costedItems.reduce((sum, item) => sum + Number(item.costed_quantity || 0), 0)
-  const uncostedUnits = eligibleCostItems.reduce((sum, item) => sum + Math.max(0, Number(item.quantity || 0) - Number(item.costed_quantity || 0)), 0)
+  const eligibleCostSummaries = costSummaries.filter(item => eligibleOrderIds.has(item.order_id))
+  const costOfGoodsPaise = eligibleCostSummaries.reduce((sum, item) => sum + Number(item.cost_of_goods_paise || 0), 0)
+  const costedUnits = eligibleCostSummaries.reduce((sum, item) => sum + Number(item.costed_units || 0), 0)
+  const uncostedUnits = eligibleCostSummaries.reduce((sum, item) => sum + Number(item.uncosted_units || 0), 0)
   const eligibleExpenses = expenses.filter((expense) => expense.incurred_on >= fromDate && expense.incurred_on <= toDate)
   const expensePaise = eligibleExpenses.reduce((sum, expense) => sum + Number(expense.amount_paise || 0), 0)
   const processedRefunds = returnRows.filter((row) => row.status === "refunded" && row.refunded_at && localDate(new Date(row.refunded_at)) >= fromDate && localDate(new Date(row.refunded_at)) <= toDate)
