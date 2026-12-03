@@ -22,6 +22,7 @@ export function ProductReviews({ productId, productName }: { productId: string; 
   const [sending, setSending] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
+  const [submitted, setSubmitted] = useState(false)
 
   const loadReviews = useCallback(async () => {
     if (!isLiveProduct) { setReviews([]); setLoading(false); return }
@@ -119,8 +120,8 @@ export function ProductReviews({ productId, productName }: { productId: string; 
       if (rpcError) throw rpcError
       let photoWarning = ""
       if (photos.length && userId) {
+        const paths: string[] = []
         try {
-          const paths: string[] = []
           for (const file of photos) {
             const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp"
             const path = userId + "/" + Date.now() + "-" + crypto.randomUUID() + "." + extension
@@ -132,9 +133,14 @@ export function ProductReviews({ productId, productName }: { productId: string; 
           if (attachError) throw attachError
         } catch (photoError) {
           console.error("Review was submitted but photo upload failed:", photoError)
+          if (paths.length) {
+            const { error: cleanupError } = await supabase.storage.from("product-review-photos").remove(paths)
+            if (cleanupError) console.error("Could not clean up unattached review photos:", cleanupError)
+          }
           photoWarning = " Your review was submitted, but the photos could not be attached."
         }
       }
+      setSubmitted(true)
       setTitle("")
       setBody("")
       setPhotos([])
@@ -160,7 +166,7 @@ export function ProductReviews({ productId, productName }: { productId: string; 
           </div>
           <aside className="rounded-xl border border-white/10 bg-white/[0.02] p-4 sm:p-5">
             <h3 className="font-semibold">Write a review</h3>
-            {!userId ? <p className="mt-2 text-sm leading-6 text-white/55">Sign in with the account used for your order to submit a verified-purchase review.</p> : checkingEligibility ? <p className="mt-2 text-sm leading-6 text-white/55">Checking your purchase history…</p> : eligibilityError ? <p role="alert" className="mt-2 text-sm leading-6 text-red-200">{eligibilityError}</p> : !canReview ? <p className="mt-2 text-sm leading-6 text-white/55">You can review this product after an order containing this exact product has been delivered and payment is complete.</p> : <><p className="mt-2 text-sm leading-6 text-white/55">Verified purchase confirmed. Your review will appear after staff approval.</p><form onSubmit={submitReview} className="mt-4 space-y-3">
+            {!userId ? <p className="mt-2 text-sm leading-6 text-white/55">Sign in with the account used for your order to submit a verified-purchase review.</p> : submitted ? <p role="status" className="mt-3 rounded-lg border border-emerald-300/20 bg-emerald-300/5 p-3 text-sm leading-6 text-emerald-200">{notice || "Your review has been submitted and is awaiting staff approval."}</p> : checkingEligibility ? <p className="mt-2 text-sm leading-6 text-white/55">Checking your purchase history…</p> : eligibilityError ? <p role="alert" className="mt-2 text-sm leading-6 text-red-200">{eligibilityError}</p> : !canReview ? <p className="mt-2 text-sm leading-6 text-white/55">You can review this product after an order containing this exact product has been delivered and payment is complete.</p> : <><p className="mt-2 text-sm leading-6 text-white/55">Verified purchase confirmed. Your review will appear after staff approval.</p><form onSubmit={submitReview} className="mt-4 space-y-3">
               <label className="block text-xs text-white/60">Rating<select value={rating} onChange={(event) => setRating(Number(event.target.value))} className="mt-1.5 min-h-10 w-full rounded-lg border border-white/10 bg-[#0b0b0a] px-3 text-sm text-white outline-none focus:border-[#c9a96e]">{[5,4,3,2,1].map((value) => <option key={value} value={value}>{value} star{value === 1 ? "" : "s"}</option>)}</select></label>
               <label className="block text-xs text-white/60">Title<input required minLength={1} maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1.5 min-h-10 w-full rounded-lg border border-white/10 bg-[#0b0b0a] px-3 text-sm text-white outline-none focus:border-[#c9a96e]" placeholder="Summarize your experience"/></label>
               <label className="block text-xs text-white/60">Your review<textarea required minLength={5} maxLength={2000} rows={4} value={body} onChange={(event) => setBody(event.target.value)} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#0b0b0a] px-3 py-2 text-sm text-white outline-none focus:border-[#c9a96e]" placeholder="What should other shoppers know?"/></label>
