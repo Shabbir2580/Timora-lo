@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, MessageSquare, Plus, Send, RefreshCw, Clock3, CheckCircle2 } from "lucide-react"
+import { ArrowLeft, MessageSquare, Plus, Send, RefreshCw, CheckCircle2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
 type Ticket = {
@@ -32,7 +32,6 @@ const dateLabel = (value: string) => new Date(value).toLocaleString("en-IN", { d
 export default function SupportPage() {
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
-  const [userId, setUserId] = useState("")
   const [tickets, setTickets] = useState<Ticket[]>([])
   const [orders, setOrders] = useState<OrderOption[]>([])
   const [selectedId, setSelectedId] = useState("")
@@ -82,7 +81,6 @@ export default function SupportPage() {
         return
       }
       if (!active) return
-      setUserId(user.id)
       const [ticketResult, orderResult] = await Promise.all([
         supabase.from("support_tickets").select("id,ticket_number,customer_id,order_id,subject,category,initial_message,status,priority,created_at,updated_at,last_message_at").order("updated_at", { ascending: false }),
         supabase.from("orders").select("id,created_at,order_status").eq("customer_id", user.id).order("created_at", { ascending: false }).limit(20),
