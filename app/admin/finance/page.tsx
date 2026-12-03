@@ -136,7 +136,7 @@ export default function FinanceReportsPage() {
         const itemCostRows: OrderItemCostRow[] = []
         for (let offset = 0; ; offset += pageSize) {
           const { data, error: itemError } = await supabase
-            .from("order_items")
+            .from("order_item_cost_snapshots")
             .select("order_id,quantity,unit_cost_paise")
             .order("order_id", { ascending: true })
             .order("id", { ascending: true })
