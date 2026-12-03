@@ -8,6 +8,7 @@ type RefundStart = {
   idempotency_key?: string
   payment_id?: string
   amount_paise?: number
+  existing_refund_id?: string | null
 }
 
 type RazorpayRefund = {
@@ -54,21 +55,30 @@ export async function POST(request: Request) {
 
     let gatewayResponse: Response
     try {
-      gatewayResponse = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(start.payment_id)}/refund`, {
-        method: "POST",
-        headers: {
-          Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`,
-          "Content-Type": "application/json",
-          "X-Refund-Idempotency": start.idempotency_key,
-        },
-        body: JSON.stringify({
-          amount: amountPaise,
-          speed: "normal",
-          receipt: `timora-return-${returnRequestId.slice(0, 24)}`,
-          notes: { return_request_id: returnRequestId },
-        }),
-        cache: "no-store",
-      })
+      const authorization = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`
+      if (start.existing_refund_id) {
+        // Reconcile an earlier attempt instead of creating another refund.
+        gatewayResponse = await fetch(
+          `https://api.razorpay.com/v1/payments/${encodeURIComponent(start.payment_id)}/refunds/${encodeURIComponent(start.existing_refund_id)}`,
+          { headers: { Authorization: authorization }, cache: "no-store" },
+        )
+      } else {
+        gatewayResponse = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(start.payment_id)}/refund`, {
+          method: "POST",
+          headers: {
+            Authorization: authorization,
+            "Content-Type": "application/json",
+            "X-Refund-Idempotency": start.idempotency_key,
+          },
+          body: JSON.stringify({
+            amount: amountPaise,
+            speed: "normal",
+            receipt: `timora-return-${returnRequestId.slice(0, 24)}`,
+            notes: { return_request_id: returnRequestId },
+          }),
+          cache: "no-store",
+        })
+      }
     } catch {
       return NextResponse.json({
         error: "Razorpay did not return a response. No new refund attempt was created in Timora; retry with the same amount to safely reconcile using the same idempotency key.",
