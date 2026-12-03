@@ -113,9 +113,9 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
   let databaseProducts: Product[] = []
   let databaseError = false
+  const supabase = await createClient()
 
   try {
-    const supabase = await createClient()
     const pageSize = 500
     let offset = 0
     const rows: DatabaseProduct[] = []
