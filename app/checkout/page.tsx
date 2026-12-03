@@ -1453,14 +1453,14 @@ export default function CheckoutPage() {
                       Cash on Delivery (COD)
                     </span>
                     <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                      Request COD. Your order must be approved by Timora admin or an authorized employee before dispatch.
+                      Request COD. Timora must approve your order before dispatch. Unreviewed requests expire after 24 hours.
                     </span>
                   </span>
                 </label>
               </div>
               {paymentMethod === "cod" && (
                 <p className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm leading-6">
-                  COD orders are not confirmed immediately. Admin or authorized employee approval is required before the order can proceed to dispatch.
+                  COD requests are not confirmed immediately. Timora must approve the order before dispatch. If it is not reviewed within 24 hours, the request is cancelled and reserved stock is released.
                 </p>
               )}
               {paymentMethod === "razorpay" && (
