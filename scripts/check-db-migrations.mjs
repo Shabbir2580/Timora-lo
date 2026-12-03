@@ -99,6 +99,13 @@ const campaignDelete = read("supabase/migrations/20261018080000_secure_delete_ad
 const advertisingAdmin = read("app/admin/advertising/page.tsx");
 const cartContext = read("lib/cart-context.tsx");
 const advertisingEventHardening = read("supabase/migrations/20261203105123_harden_public_ad_event_attribution.sql");
+const orderAdAttribution = read("supabase/migrations/20261203105513_persist_ad_attribution_until_order_payment.sql");
+assert.match(orderAdAttribution, /create table if not exists public\.order_ad_attributions[\s\S]*?enable row level security[\s\S]*?revoke all on table public\.order_ad_attributions from public, anon, authenticated/i, "Order ad attribution records must be private and inaccessible through direct client table access.");
+assert.match(orderAdAttribution, /create or replace function public\.attach_my_order_ad_attribution[\s\S]*?auth\.uid\(\)[\s\S]*?customer_id = auth\.uid\(\)[\s\S]*?event_type = 'click'[\s\S]*?click_event\.session_key = p_session_key[\s\S]*?insert into public\.order_ad_attributions/i, "Customers may attach only their own orders to a real campaign click from the same session.");
+assert.match(orderAdAttribution, /create or replace function public\.record_paid_order_ad_attribution[\s\S]*?new\.payment_status <> 'paid'[\s\S]*?new\.payment_provider = 'cod'[\s\S]*?new\.cod_collected_at is null[\s\S]*?insert into public\.ad_events[\s\S]*?'purchase'/i, "Purchase attribution must be recorded by the database only after a confirmed paid state, including collected COD.");
+assert.match(orderAdAttribution, /create unique index if not exists ad_events_one_purchase_per_order_idx/i, "A paid order must not be counted as multiple attributed purchases.");
+assert.match(checkoutPage, /attach_my_order_ad_attribution[\s\S]*?p_order_id: result\.orderId[\s\S]*?p_campaign_id:[\s\S]*?p_click_id:[\s\S]*?p_session_key:[\s\S]*?p_placement:/i, "Checkout must persist click attribution against the order before the payment flow.");
+assert.doesNotMatch(checkoutPage, /p_event_type: "purchase"/i, "Checkout must not create client-side purchase events; payment-state triggers own conversion recording.");
 assert.match(advertisingEventHardening, /p_event_type = 'add_to_cart'[\s\S]*?click_event\.click_id = p_click_id[\s\S]*?click_event\.session_key = p_session_key/i, "Add-to-cart events must be linked to a recent click from the same session.");
 assert.match(advertisingEventHardening, /pg_advisory_xact_lock[\s\S]*?v_limit := case[\s\S]*?session_event_limit_reached/i, "Public campaign events must be serialized and rate-limited per session.");
 assert.match(advertisingEventHardening, /revoke all on function public\.record_ad_event[\s\S]*?from public/i, "Advertising event RPC must not inherit unrestricted PUBLIC execution.");
