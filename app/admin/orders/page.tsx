@@ -265,7 +265,7 @@ export default function AdminOrdersPage() {
     }
 
     const confirmed = window.confirm(
-      `Permanently delete order #${order.id.slice(0, 8).toUpperCase()} for ${order.customer_name} (${money(order.total_paise)})? This cannot be undone. Export or save the invoice and accounting details first. Deleting a delivered order will not change stock or coupon usage.`
+      `Permanently delete order #${order.id.slice(0, 8).toUpperCase()} for ${order.customer_name} (${money(order.total_paise)})? This cannot be undone. The order, its order items, and any loyalty points earned from it (including referral bonus entries linked to this order) will be removed from live records. A recovery snapshot will remain in the admin audit log. Stock and coupon usage will not change for delivered orders. Save the invoice/accounting details first.`
     )
     if (!confirmed) return
 
