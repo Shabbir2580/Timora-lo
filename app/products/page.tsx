@@ -1,7 +1,6 @@
 import Link from "next/link"
 import { ArrowDownUp, ArrowRight, Check, ChevronRight, Search, ShoppingBag, SlidersHorizontal, Sparkles, Tag } from "lucide-react"
 import {
-  categories,
   type Product,
   type ProductBadge,
   type StockState,
@@ -134,7 +133,17 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     databaseError = true
   }
 
-  const selectedCategory = categories.find((category) => category.slug.toLowerCase() === categorySlug)
+  // Build category navigation from active database products, not stale demo categories/counts.
+  const categoryCounts = new Map<string, { name: string; count: number }>()
+  for (const product of databaseProducts) {
+    const key = product.categorySlug.toLowerCase()
+    const current = categoryCounts.get(key)
+    categoryCounts.set(key, { name: current?.name ?? product.category, count: (current?.count ?? 0) + 1 })
+  }
+  const liveCategories = [...categoryCounts.entries()]
+    .map(([slug, value]) => ({ slug, name: value.name, productCount: value.count }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  const selectedCategory = liveCategories.find((category) => category.slug === categorySlug)
   const filteredProducts = databaseProducts.filter((product) => {
     const searchableText = [
       product.name,
@@ -254,7 +263,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           </div>
           <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-2 sm:mx-0 sm:flex-wrap sm:px-0">
             <Link href={buildProductsUrl({ q: params.q?.trim() || undefined, deals: dealsOnly ? "1" : undefined, sort: sort !== "newest" ? sort : undefined, minPrice: validMinPrice !== null ? String(validMinPrice) : undefined, maxPrice: validMaxPrice !== null ? String(validMaxPrice) : undefined, inStock: inStockOnly ? "1" : undefined })} aria-current={!categorySlug ? "page" : undefined} className={`inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors ${!categorySlug ? "border-[#d4af37] bg-[#d4af37] text-[#17130c]" : "border-border bg-card hover:border-[#d4af37]/50"}`}>All products</Link>
-            {categories.map((category) => {
+            {liveCategories.map((category) => {
               const active = categorySlug === category.slug.toLowerCase()
               return (
                 <Link key={category.slug} href={buildProductsUrl({ ...filterValues, category: category.slug, deals: dealsOnly ? "1" : undefined })} aria-current={active ? "page" : undefined} className={`inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors ${active ? "border-[#d4af37] bg-[#d4af37] text-[#17130c]" : "border-border bg-card hover:border-[#d4af37]/50 hover:bg-accent"}`}>
