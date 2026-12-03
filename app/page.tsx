@@ -760,7 +760,7 @@ export default function HomePage() {
               Your account
             </h3>
             <div className="mt-4 flex flex-col gap-3 text-xs text-white/50">
-              <Link href="/login" className="hover:text-white">Sign in</Link>
+              {!user && <Link href="/login" className="hover:text-white">Sign in</Link>}
               <Link href="/wishlist" className="hover:text-white">Wishlist</Link>
               <Link href="/cart" className="hover:text-white">Shopping bag</Link>
               <Link href="/orders" className="hover:text-white">Your orders</Link>
