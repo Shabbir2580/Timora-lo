@@ -33,10 +33,11 @@ import {
 
 const categories = [
   { name: "Watches", detail: "Timeless essentials", icon: Watch, href: "/products?category=watches" },
-  { name: "Headphones", detail: "Hear every detail", icon: Headphones, href: "/products?category=headphones" },
+  { name: "Bags", detail: "Carry your everyday style", icon: Package, href: "/products?category=bags" },
+  { name: "Electronics", detail: "Useful everyday technology", icon: Zap, href: "/products?category=electronics" },
+  { name: "Perfume", detail: "Fragrance, made personal", icon: Droplets, href: "/products?category=perfume" },
   { name: "Accessories", detail: "The finishing touch", icon: Sparkles, href: "/products?category=accessories" },
-  { name: "New arrivals", detail: "Freshly discovered", icon: Zap, href: "/products?sort=newest" },
-  { name: "Attar & Ittar", detail: "Fragrance, made personal", icon: Droplets, href: "/products?category=attar" },
+  { name: "New arrivals", detail: "Freshly discovered", icon: Headphones, href: "/products?sort=newest" },
 ]
 
 type FeaturedProduct = {
