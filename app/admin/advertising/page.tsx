@@ -513,6 +513,10 @@ export default function AdminAdvertisingPage() {
   }
 
   async function changeCampaignStatus(campaign: Campaign, action: "submit" | "publish" | "pause" | "archive") {
+    if ((action === "submit" || action === "publish") && !campaign.image_url?.trim()) {
+      setError(`Add an image or video creative to "${campaign.campaign_name}" before ${action === "submit" ? "submitting it for approval" : "publishing it"}. You can save the campaign without media while it remains a draft.`)
+      return
+    }
     setBusyCampaign(campaign.id)
     setError("")
     setNotice("")
