@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Bell, CheckCheck, Circle, CreditCard, ClipboardList, MessageSquare, PackageCheck, Tag, Truck } from "lucide-react"
+import { ArrowLeft, Bell, CheckCheck, Circle, CreditCard, ClipboardList, MessageSquare, PackageCheck, RotateCcw, Tag, Truck } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
 type CustomerNotification = {
@@ -36,6 +36,7 @@ function NotificationIcon({ type }: { type: string }) {
   if (type === "order_delivered" || type === "back_in_stock") return <PackageCheck className="size-5"/>
   if (type === "price_drop") return <Tag className="size-5"/>
   if (type === "support_reply") return <MessageSquare className="size-5"/>
+  if (type === "return_update") return <RotateCcw className="size-5"/>
   if (type.startsWith("task_")) return <ClipboardList className="size-5"/>
   return <Bell className="size-5"/>
 }
@@ -124,7 +125,7 @@ export default function NotificationsPage() {
       <div className="mx-auto max-w-4xl">
         <Link href="/account" className="inline-flex min-h-10 items-center gap-2 text-sm text-white/60 transition hover:text-[#e3ca96]"><ArrowLeft className="size-4"/> My account</Link>
         <header className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div><p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#c9a96e]">Stay in the loop</p><h1 className="mt-2 flex items-center gap-3 text-3xl font-semibold sm:text-4xl"><Bell className="size-7 text-[#c9a96e]"/> Notifications</h1><p className="mt-2 text-sm text-white/50">Order, payment, support replies and team task updates in one place.</p></div>
+          <div><p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#c9a96e]">Stay in the loop</p><h1 className="mt-2 flex items-center gap-3 text-3xl font-semibold sm:text-4xl"><Bell className="size-7 text-[#c9a96e]"/> Notifications</h1><p className="mt-2 text-sm text-white/50">Order, payment, return, support and team task updates in one place.</p></div>
           <button type="button" disabled={!unreadCount || saving} onClick={() => void markAllRead()} className="inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-full border border-[#c9a96e]/30 px-4 text-sm text-[#e3ca96] transition hover:bg-[#c9a96e]/10 disabled:cursor-not-allowed disabled:opacity-40"><CheckCheck className="size-4"/>{saving ? "Updating…" : "Mark all as read"}</button>
         </header>
 
@@ -133,7 +134,7 @@ export default function NotificationsPage() {
         {notice && <p role="status" className="mt-4 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-3 text-sm text-emerald-200">{notice}</p>}
 
         {loading ? <div className="py-16 text-center text-sm text-white/45">Loading notifications…</div> : notifications.length === 0 ? (
-          <div className="mt-5 rounded-2xl border border-white/10 px-6 py-14 text-center"><Bell className="mx-auto size-8 text-[#c9a96e]/70"/><h2 className="mt-4 text-lg font-semibold">You’re all caught up</h2><p className="mt-2 text-sm text-white/45">Updates about your orders, support tickets and team tasks will appear here.</p><Link href="/orders" className="mt-5 inline-flex min-h-10 items-center rounded-full bg-[#c9a96e] px-4 text-sm font-semibold text-[#17130c] hover:bg-[#dfc797]">View your orders</Link></div>
+          <div className="mt-5 rounded-2xl border border-white/10 px-6 py-14 text-center"><Bell className="mx-auto size-8 text-[#c9a96e]/70"/><h2 className="mt-4 text-lg font-semibold">You’re all caught up</h2><p className="mt-2 text-sm text-white/45">Updates about your orders, returns, support tickets and team tasks will appear here.</p><Link href="/orders" className="mt-5 inline-flex min-h-10 items-center rounded-full bg-[#c9a96e] px-4 text-sm font-semibold text-[#17130c] hover:bg-[#dfc797]">View your orders</Link></div>
         ) : (
           <div className="mt-4 space-y-3">
             {notifications.map((item) => (
