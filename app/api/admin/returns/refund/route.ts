@@ -63,7 +63,7 @@ export async function POST(request: Request) {
       if (start.existing_refund_id) {
         // Reconcile an earlier attempt instead of creating another refund.
         gatewayResponse = await fetch(
-          `https://api.razorpay.com/v1/payments/${encodeURIComponent(start.payment_id)}/refunds/${encodeURIComponent(start.existing_refund_id)}`,
+          `https://api.razorpay.com/v1/refunds/${encodeURIComponent(start.existing_refund_id)}`,
           { headers: { Authorization: authorization }, cache: "no-store" },
         )
       } else {
@@ -77,8 +77,8 @@ export async function POST(request: Request) {
           body: JSON.stringify({
             amount: amountPaise,
             speed: "normal",
-            receipt: `timora-return-${returnRequestId.slice(0, 24)}`,
-            notes: { return_request_id: returnRequestId },
+            receipt: `r-${start.idempotency_key}`,
+            notes: { return_request_id: returnRequestId, idempotency_key: start.idempotency_key },
           }),
           cache: "no-store",
         })
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
     }
 
     if (!gateway.id || gateway.payment_id !== start.payment_id || gateway.amount !== amountPaise
-      || !["pending", "processed"].includes(gateway.status || "")) {
+      || !["pending", "processed", "failed"].includes(gateway.status || "")) {
       console.error("Razorpay returned an unexpected refund response:", { returnRequestId, refundId: gateway.id, status: gateway.status })
       return NextResponse.json({ error: "Razorpay returned an unexpected refund response. Reconcile this attempt in the Razorpay dashboard before retrying." }, { status: 502 })
     }
@@ -113,6 +113,8 @@ export async function POST(request: Request) {
       p_refund_id: gateway.id,
       p_amount_paise: amountPaise,
       p_gateway_status: gateway.status,
+      p_payment_id: start.payment_id,
+      p_idempotency_key: start.idempotency_key,
       p_actor_id: user.id,
     })
     if (completeError || !(completed as { success?: boolean } | null)?.success) {
@@ -131,7 +133,9 @@ export async function POST(request: Request) {
       amountPaise,
       message: gateway.status === "processed"
         ? "Razorpay processed the refund and Timora recorded the confirmation."
-        : "Razorpay accepted the refund request. It is still pending; Timora has not marked it refunded yet.",
+        : gateway.status === "failed"
+          ? "Razorpay marked this refund attempt failed. Review the gateway reason before retrying; a new attempt will use a new idempotency key."
+          : "Razorpay accepted the refund request. It is still pending; Timora has not marked it refunded yet.",
     })
   } catch (error) {
     console.error("Timora return refund failed:", error)
