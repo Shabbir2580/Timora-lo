@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type MouseEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowUpRight, Sparkles } from "lucide-react"
@@ -25,7 +25,6 @@ async function recordCampaignEvent(campaign: PublicCampaign, eventType: "impress
   try {
     if (eventType === "click") {
       try {
-        // Persist the session attribution synchronously before the browser follows the link.
         sessionStorage.setItem("timora_last_ad_click", JSON.stringify({ campaignId: campaign.id, clickId: eventKey, placement: campaign.placement, productId: campaign.product_id, at: Date.now() }))
       } catch {
         // Attribution remains best-effort when session storage is unavailable.
@@ -42,8 +41,7 @@ async function recordCampaignEvent(campaign: PublicCampaign, eventType: "impress
       p_click_id: eventType === "click" ? eventKey : null,
       p_session_key: sessionKey,
     })
-    if (error) return false
-    return true
+    return !error
   } catch {
     // Analytics failure must never block navigation or shopping.
     return false
@@ -95,13 +93,10 @@ export function AdPlacement({ placement, className = "" }: Props) {
           (!item.starts_at || new Date(item.starts_at).getTime() <= now) &&
           (!item.ends_at || new Date(item.ends_at).getTime() > now)
         )
-        // Prefer the campaign's stored media type; infer from the URL only for older rows.
         const mediaPath = eligible?.image_url?.split("?")[0]?.toLowerCase() ?? ""
         const inferredMediaType = /\.(mp4|webm|mov|ogv|ogg)$/.test(mediaPath) ? "video" : "image"
         setCampaign(eligible ? { ...eligible, media_type: eligible.media_type ?? inferredMediaType } : null)
       } catch {
-        // Advertising is an optional storefront enhancement. A missing migration or
-        // unavailable campaign service must not break the shopping experience.
         if (active) setCampaign(null)
       }
     }
@@ -134,25 +129,20 @@ export function AdPlacement({ placement, className = "" }: Props) {
   const destination = campaign.destination_url
   const external = !isInternalPath(destination)
 
-  const handleInternalClick = async (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const handleInternalClick = async (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
     await recordCampaignEvent(campaign, "click")
     router.push(destination)
   }
 
-  const handleExternalClick = async (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const handleExternalClick = async (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    // Open synchronously to avoid popup blockers, then navigate the new tab after
-    // the click event has had a chance to reach Supabase.
     const popup = window.open("about:blank", "_blank")
     await recordCampaignEvent(campaign, "click")
-    if (popup) {
-      popup.location.href = destination
-    } else {
-      window.location.assign(destination)
-    }
+    if (popup) popup.location.href = destination
+    else window.location.assign(destination)
   }
 
   return (
