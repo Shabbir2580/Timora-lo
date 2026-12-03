@@ -15,7 +15,6 @@ const columns = [
   {
     title: "Your account",
     links: [
-      { label: "Sign in", href: "/login" },
       { label: "My orders", href: "/orders" },
       { label: "Wishlist", href: "/wishlist" },
       { label: "Shopping cart", href: "/cart" },
