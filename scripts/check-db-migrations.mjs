@@ -126,6 +126,11 @@ assert.match(advertisingAdmin, /Could not save campaign draft\.\s*\$\{detail\}/i
 assert.match(advertisingAdmin, /\.from\("ad_campaigns"\)[\s\S]*?\.insert\(\{\s*\.\.\.campaignPayload,\s*status: "draft",\s*created_by: userId\s*\}\)[\s\S]*?\.select\("id"\)[\s\S]*?\.single\(\)/i, "New campaign drafts must be inserted with an explicit draft status and confirmed by the database.");
 assert.match(advertisingAdmin, /\.from\("ad_campaigns"\)[\s\S]*?\.update\(campaignPayload\)[\s\S]*?\.eq\("id", editingCampaignId\)[\s\S]*?\.select\("id"\)[\s\S]*?\.maybeSingle\(\)/i, "Editing a campaign must confirm that a matching row was updated.");
 assert.match(advertisingAdmin, /\.from\("ad_campaigns"\)[\s\S]*?\.update\(updates\)[\s\S]*?\.eq\("id", campaign\.id\)[\s\S]*?\.select\("id"\)[\s\S]*?\.maybeSingle\(\)[\s\S]*?if \(!updatedCampaign\?\.id\)/i, "Campaign status changes must confirm a row was updated before reporting success.");
+const campaignDraftMigration = read("supabase/migrations/20261203105703_allow_campaign_drafts_without_creative.sql");
+assert.match(campaignDraftMigration, /alter column image_url drop not null[\s\S]*?check \(status = 'draft' or image_url is not null\)/i, "Campaign drafts may be saved before uploading creative, but submitted and published campaigns must have creative.");
+assert.match(advertisingAdmin, /if \(imageUrl\.trim\(\) && !safeExternalUrl\(imageUrl\.trim\(\)\)\)/i, "Campaign draft form must not require a creative upload before saving.");
+assert.match(advertisingAdmin, /image_url: imageUrl\.trim\(\) \|\| null/i, "Campaign draft form must store an absent creative as NULL.");
+assert.match(advertisingAdmin, /Creative needed before publishing/i, "Campaign library must clearly show drafts missing creative.");
 const campaignDraftMigration = read("supabase/migrations/20261203110000_allow_campaign_drafts_without_creative.sql");
 assert.match(campaignDraftMigration, /alter column image_url drop not null[\s\S]*?check \(status = 'draft' or image_url is not null\)/i, "Campaign drafts may be saved before uploading creative, but submitted and published campaigns must have creative.");
 assert.match(advertisingAdmin, /if \(imageUrl\.trim\(\) && !safeExternalUrl\(imageUrl\.trim\(\)\)\)/i, "Campaign draft form must not require a creative upload before saving.");
