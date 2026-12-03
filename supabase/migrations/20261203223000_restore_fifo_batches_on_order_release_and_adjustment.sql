@@ -307,4 +307,4 @@ begin
 end;
 $$;
 
-revoke all on function private.adjust_product_stock(uuid,integer,text) from public, anon, authenticated;
+revoke all on function private.adjust_product_stock(uuid,integer,text) from public, anon;\ngrant execute on function private.adjust_product_stock(uuid,integer,text) to authenticated;
