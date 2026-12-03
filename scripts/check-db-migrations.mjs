@@ -132,7 +132,7 @@ assert.match(adminOrders, /order\.order_status === "delivered"/i, "The admin UI 
 assert.doesNotMatch(adminOrders, /isRecentlyDelivered|RECENT_DELIVERY_DELETE_WINDOW_MS|Delivered \\(7 days\\)/i, "Delivered-order deletion must not retain the obsolete seven-day restriction.");
 assert.match(adminOrders, /Only an administrator can permanently delete orders/i, "Permanent order deletion must remain admin-only.");
 assert.match(deliveredOrderDeletion, /v_order\.order_status = 'delivered'[\s\S]*?delete from public\.loyalty_points_ledger where order_id = p_order_id/i, "Admin deletion must remove order-linked loyalty ledger entries.");
-assert.match(deliveredOrderDeletion, /'loyalty_points_ledger', v_loyalty_entries[\s\S]*?'order_items', v_items[\s\S]*?insert into public\.staff_audit_log/i, "Delivered-order deletion must preserve order, item, and loyalty snapshots in the audit log.");
+assert.match(deliveredOrderDeletion, /'order_items', v_items[\s\S]*?'loyalty_points_ledger', v_loyalty_entries[\s\S]*?insert into public\.staff_audit_log/i, "Delivered-order deletion must preserve order, item, and loyalty snapshots in the audit log.");
 assert.match(deliveredOrderDeletion, /return_requests r where r\.order_id = p_order_id/i, "Delivered orders with return requests must remain protected.");
 assert.match(deliveredOrderDeletion, /if v_order\.order_status = 'pending_payment' then[\s\S]*?set stock = p\.stock \+ oi\.quantity[\s\S]*?usage_count = greatest\(0, usage_count - 1\)/i, "Pending-order deletion must restore reserved stock and coupon usage.");
 assert.match(deliveredOrderDeletion, /delete from public\.order_items[\s\S]*?delete from public\.orders/i, "Order deletion must remove order items before deleting the order.");
