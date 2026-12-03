@@ -146,6 +146,41 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     databaseError = true
   }
 
+  // Populate storefront ratings from approved customer reviews only. Review data is
+  // optional: if it cannot be loaded, the catalogue still renders without ratings.
+  if (!databaseError && databaseProducts.length > 0) {
+    try {
+      const reviewStats = new Map<string, { total: number; count: number }>()
+      const productIds = databaseProducts.map((product) => product.id)
+      for (let offset = 0; offset < productIds.length; offset += 100) {
+        const batch = productIds.slice(offset, offset + 100)
+        const { data, error } = await supabase
+          .from("product_reviews")
+          .select("product_id,rating")
+          .eq("status", "approved")
+          .in("product_id", batch)
+        if (error) throw error
+        for (const review of data ?? []) {
+          const current = reviewStats.get(review.product_id) ?? { total: 0, count: 0 }
+          const rating = Number(review.rating)
+          if (Number.isFinite(rating) && rating >= 1 && rating <= 5) {
+            current.total += rating
+            current.count += 1
+            reviewStats.set(review.product_id, current)
+          }
+        }
+      }
+      databaseProducts = databaseProducts.map((product) => {
+        const stats = reviewStats.get(product.id)
+        return stats && stats.count > 0
+          ? { ...product, rating: Math.round((stats.total / stats.count) * 10) / 10, reviewCount: stats.count }
+          : product
+      })
+    } catch (error) {
+      console.error("Could not load approved product ratings:", error)
+    }
+  }
+
   // Build category navigation from active database products, not stale demo categories/counts.
   const categoryCounts = new Map<string, { name: string; count: number }>()
   for (const product of databaseProducts) {
