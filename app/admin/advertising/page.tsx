@@ -327,7 +327,10 @@ export default function AdminAdvertisingPage() {
     setNotice("")
     try {
       const supabase = createClient()
-      const extension = file.name.split(".").pop()?.toLowerCase() || "webp"
+      const rawExtension = file.name.split(".").pop()?.toLowerCase() || "webp"
+      // The storage policy allowlists OGV (the Ogg video extension), while browsers
+      // commonly label the same video container with an .ogg filename.
+      const extension = rawExtension === "ogg" ? "ogv" : rawExtension
       const path = `campaigns/${userId}/${crypto.randomUUID()}.${extension}`
       const { error: uploadError } = await supabase.storage.from("ad-creatives").upload(path, file, {
         cacheControl: "31536000",
