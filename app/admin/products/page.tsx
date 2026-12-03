@@ -549,10 +549,24 @@ export default function AdminProductsPage() {
         return
       }
 
+      const updatePayload = {
+        name: payload.name,
+        slug: payload.slug,
+        description: payload.description,
+        price: payload.price,
+        compare_at_price: payload.compare_at_price,
+        category: payload.category,
+        image_url: payload.image_url,
+        images: payload.images,
+        videos: payload.videos,
+        tags: payload.tags,
+        is_active: payload.is_active,
+        updated_at: payload.updated_at,
+      }
       const result = editingId
         ? await supabase
             .from("products")
-            .update(payload)
+            .update(updatePayload)
             .eq("id", editingId)
             .select("id")
             .single()
