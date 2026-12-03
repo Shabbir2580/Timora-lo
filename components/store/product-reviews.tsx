@@ -133,10 +133,6 @@ export function ProductReviews({ productId, productName }: { productId: string; 
           if (attachError) throw attachError
         } catch (photoError) {
           console.error("Review was submitted but photo upload failed:", photoError)
-          if (paths.length) {
-            const { error: cleanupError } = await supabase.storage.from("product-review-photos").remove(paths)
-            if (cleanupError) console.error("Could not clean up unattached review photos:", cleanupError)
-          }
           photoWarning = " Your review was submitted, but the photos could not be attached."
         }
       }
