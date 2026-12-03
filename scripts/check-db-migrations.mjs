@@ -77,7 +77,7 @@ const expectedForeignKeyIndexes = [
 for (const indexName of expectedForeignKeyIndexes) {
   assert.match(
     foreignKeyIndexes,
-    new RegExp(`create index if not exists ${indexName} on public\.\\w+ \(`, "i"),
+    new RegExp(`create index if not exists ${indexName} on public\.\\w+ \\(`, "i"),
     `Missing foreign-key performance index: ${indexName}`,
   );
 }
