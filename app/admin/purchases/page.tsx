@@ -25,7 +25,8 @@ export default function SupplierReceiptsPage() {
   const [items, setItems] = useState<ReceiptItem[]>([])
   const [supplier, setSupplier] = useState("")
   const [invoice, setInvoice] = useState("")
-  const [receivedOn, setReceivedOn] = useState(today())
+  const [receivedOn, setReceivedOn] = useState("")
+  const [todayDate, setTodayDate] = useState("")
   const [freight, setFreight] = useState("0")
   const [otherCosts, setOtherCosts] = useState("0")
   const [notes, setNotes] = useState("")
@@ -84,7 +85,7 @@ export default function SupplierReceiptsPage() {
         const { data: staff, error: staffError } = await supabase.from("staff_roles").select("role").eq("user_id", user.id).maybeSingle()
         if (staffError) throw staffError
         if (staff?.role !== "admin") { router.replace("/admin"); return }
-        if (active) await load()
+        if (active) { setTodayDate(today()); setReceivedOn(current => current || today()); await load() }
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : "Could not verify administrator access.")
       } finally {
@@ -117,7 +118,7 @@ export default function SupplierReceiptsPage() {
     setError("")
     setNotice("")
     if (supplier.trim().length < 2) { setError("Enter the supplier name."); return }
-    if (!receivedOn || receivedOn > today()) { setError("Choose a valid receipt date."); return }
+    if (!receivedOn || !todayDate || receivedOn > todayDate) { setError("Choose a valid receipt date."); return }
     if (!lines.length || lines.length > 100) { setError("A receipt needs between 1 and 100 product lines."); return }
     const parsedLines = lines.map(line => ({
       productId: line.productId,
@@ -125,7 +126,7 @@ export default function SupplierReceiptsPage() {
       unitCostPaise: Math.round(Number(line.unitCost) * 100),
       supplierSku: line.supplierSku.trim() || null,
     }))
-    if (parsedLines.some(line => !line.productId || !Number.isInteger(line.quantity) || line.quantity < 1 || !Number.isSafeInteger(line.unitCostPaise) || line.unitCostPaise < 1)) {
+    if (parsedLines.some(line => !line.productId || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 100000 || !Number.isSafeInteger(line.unitCostPaise) || line.unitCostPaise < 1 || line.unitCostPaise > 100000000000 || !Number.isSafeInteger(line.quantity * line.unitCostPaise))) {
       setError("Every product line needs a product, whole quantity and positive unit purchase cost.")
       return
     }
@@ -135,7 +136,7 @@ export default function SupplierReceiptsPage() {
     }
     const freightValue = Number(freight)
     const otherValue = Number(otherCosts)
-    if (!Number.isFinite(freightValue) || freightValue < 0 || !Number.isFinite(otherValue) || otherValue < 0) {
+    if (!Number.isFinite(freightValue) || freightValue < 0 || !Number.isFinite(otherValue) || otherValue < 0 || !Number.isSafeInteger(Math.round(freightValue * 100)) || !Number.isSafeInteger(Math.round(otherValue * 100)) || Math.round(freightValue * 100) + Math.round(otherValue * 100) > 100000000000) {
       setError("Freight and other costs must be zero or a positive amount.")
       return
     }
@@ -186,7 +187,7 @@ export default function SupplierReceiptsPage() {
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-xs text-white/60">Supplier name<input required minLength={2} maxLength={120} value={supplier} onChange={e=>setSupplier(e.target.value)} className={inputClass} placeholder="Supplier / wholesaler"/></label>
           <label className="text-xs text-white/60">Invoice number (optional)<input maxLength={120} value={invoice} onChange={e=>setInvoice(e.target.value)} className={inputClass} placeholder="INV-2026-001"/></label>
-          <label className="text-xs text-white/60">Received date<input required type="date" max={today()} value={receivedOn} onChange={e=>setReceivedOn(e.target.value)} className={inputClass}/></label>
+          <label className="text-xs text-white/60">Received date<input required type="date" max={todayDate} value={receivedOn} onChange={e=>setReceivedOn(e.target.value)} className={inputClass}/></label>
           <label className="text-xs text-white/60">Freight / delivery (INR)<input required type="number" min="0" step="0.01" value={freight} onChange={e=>setFreight(e.target.value)} className={inputClass}/></label>
           <label className="text-xs text-white/60">Other landed costs (INR)<input required type="number" min="0" step="0.01" value={otherCosts} onChange={e=>setOtherCosts(e.target.value)} className={inputClass}/></label>
           <label className="text-xs text-white/60 sm:col-span-2 lg:col-span-3">Receipt notes (optional)<input maxLength={500} value={notes} onChange={e=>setNotes(e.target.value)} className={inputClass} placeholder="Condition, invoice notes or delivery reference"/></label>
