@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
-  ArrowLeft, BarChart3, CheckCircle2, ClipboardCheck, ClipboardList, Clock3,
+  ArrowLeft, BarChart3, Bell, CheckCircle2, ClipboardCheck, ClipboardList, Clock3,
   LoaderCircle, MessageSquareText, Plus, RefreshCw, Search, ShieldCheck, Users,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
@@ -296,7 +296,8 @@ export default function AdminTasksPage() {
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-4 sm:px-6">
         <Link href="/admin" className="grid size-10 shrink-0 place-items-center rounded-full border border-white/10 hover:border-[#d9b65d]/40" aria-label="Back to dashboard"><ArrowLeft className="size-4" /></Link>
         <div><p className="text-lg font-semibold tracking-[0.18em]">TIMORA<span className="text-[#d9b65d]">.</span></p><p className="text-[10px] uppercase tracking-[0.2em] text-white/40">People · Tasks · Performance</p></div>
-        <button type="button" onClick={() => void loadTasks(role, userId)} disabled={loading} className="ml-auto inline-flex min-h-10 items-center gap-2 rounded-full border border-white/10 px-3 text-xs text-white/70 hover:border-[#d9b65d]/40 disabled:opacity-50" aria-label="Refresh task data"><RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /><span className="hidden sm:inline">Refresh data</span></button>
+        <Link href="/notifications" className="ml-auto inline-flex min-h-10 items-center gap-2 rounded-full border border-[#d9b65d]/25 px-3 text-xs text-[#e4cc8d] hover:bg-[#d9b65d]/10"><Bell className="size-4" /><span>Notifications</span></Link>
+        <button type="button" onClick={() => void loadTasks(role, userId)} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/10 px-3 text-xs text-white/70 hover:border-[#d9b65d]/40 disabled:opacity-50" aria-label="Refresh task data"><RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /><span className="hidden sm:inline">Refresh data</span></button>
       </div>
     </header>
 
