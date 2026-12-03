@@ -173,77 +173,59 @@ export default function CustomerOrdersPage() {
 
       setUserName(user.user_metadata?.full_name || user.email || "Customer")
 
-      const { data, error: ordersError } = await supabase
-        .from("orders")
-        .select(
-          "id,customer_id,customer_name,address,landmark,city,state,pincode,subtotal_paise,shipping_paise,discount_paise,coupon_code,total_paise,order_status,payment_status,payment_provider,payment_verified_at,cod_collected_at,tracking_number,courier_name,shipped_at,delivered_at,cod_rejection_reason,created_at,updated_at",
-        )
-        .eq("customer_id", user.id)
-        .order("created_at", { ascending: false })
+      // Fetch the customer's complete order history in stable pages. A single
+      // PostgREST response can be capped, which would otherwise hide older orders.
+      const pageSize = 500
+      const rows: CustomerOrder[] = []
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error: ordersError } = await supabase
+          .from("orders")
+          .select(
+            "id,customer_id,customer_name,address,landmark,city,state,pincode,subtotal_paise,shipping_paise,discount_paise,coupon_code,total_paise,order_status,payment_status,payment_provider,payment_verified_at,cod_collected_at,tracking_number,courier_name,shipped_at,delivered_at,cod_rejection_reason,created_at,updated_at",
+          )
+          .eq("customer_id", user.id)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
+          .range(offset, offset + pageSize - 1)
+        if (ordersError) throw ordersError
+        const page = (data ?? []) as CustomerOrder[]
+        rows.push(...page)
+        if (page.length < pageSize) break
+      }
 
-      if (ordersError) throw ordersError
-
-      const rows = (data ?? []) as CustomerOrder[]
       if (rows.length === 0) {
         setOrders([])
         return
       }
 
-      const { data: itemRows, error: itemsError } = await supabase
-        .from("order_items")
-        .select("id,order_id,product_name,product_slug,quantity,unit_price_paise,line_total_paise,variant")
-        .in("order_id", rows.map((order) => order.id))
-
-      if (itemsError) throw itemsError
-
-      const items = (itemRows ?? []) as OrderItem[]
-      setOrders(
-        rows.map((order) => ({
-          ...order,
-          order_items: items.filter((item) => item.order_id === order.id),
-        })),
-      )
-
-      // Best-effort conversion attribution: never let analytics failures affect order history.
-      // The click identifier is session-scoped until a consent-aware persistent attribution flow is added.
-      try {
-        const rawClick = sessionStorage.getItem("timora_last_ad_click")
-        const click = rawClick ? JSON.parse(rawClick) as {
-          campaignId?: string
-          clickId?: string
-          placement?: string
-          productId?: string | null
-          at?: number
-        } : null
-        const validClick = click
-          && typeof click.campaignId === "string"
-          && typeof click.clickId === "string"
-          && typeof click.placement === "string"
-          && typeof click.at === "number"
-          && click.at <= Date.now()
-          && Date.now() - click.at <= 30 * 24 * 60 * 60 * 1000
-        const clickAt = click?.at
-        if (validClick && click && click.campaignId && click.clickId && click.placement && typeof clickAt === "number") {
-          const attributedOrders = rows.filter((order) =>
-            new Date(order.created_at).getTime() >= clickAt
-            && order.payment_status === "paid"
-            && order.order_status !== "cancelled"
-            && (order.payment_provider === "cod" ? Boolean(order.cod_collected_at) : Boolean(order.payment_verified_at))
-          ).slice(0, 50)
-          await Promise.all(attributedOrders.map((order) => supabase.rpc("record_ad_event", {
-            p_event_key: crypto.randomUUID(),
-            p_campaign_id: click.campaignId,
-            p_event_type: "purchase",
-            p_placement: click.placement,
-            p_product_id: click.productId ?? null,
-            p_order_id: order.id,
-            p_click_id: click.clickId,
-            p_session_key: sessionStorage.getItem("timora_ad_session"),
-          })))
-        }
-      } catch {
-        // Attribution is optional; order history must remain available if storage or analytics fails.
+      // Keep item queries bounded: an order can contain up to 50 lines, so
+      // load small batches of orders to stay below common response row limits.
+      const items: OrderItem[] = []
+      const itemChunkSize = 10
+      for (let offset = 0; offset < rows.length; offset += itemChunkSize) {
+        const orderIds = rows.slice(offset, offset + itemChunkSize).map((order) => order.id)
+        const { data: itemRows, error: itemsError } = await supabase
+          .from("order_items")
+          .select("id,order_id,product_name,product_slug,quantity,unit_price_paise,line_total_paise,variant")
+          .in("order_id", orderIds)
+        if (itemsError) throw itemsError
+        items.push(...((itemRows ?? []) as OrderItem[]))
       }
+
+      const itemsByOrder = new Map<string, OrderItem[]>()
+      for (const item of items) {
+        const orderItems = itemsByOrder.get(item.order_id) ?? []
+        orderItems.push(item)
+        itemsByOrder.set(item.order_id, orderItems)
+      }
+      setOrders(rows.map((order) => ({
+        ...order,
+        order_items: itemsByOrder.get(order.id) ?? [],
+      })))
+
+      // Purchase attribution is recorded by the database when payment is
+      // verified or COD is collected. The order-history page must stay read-only
+      // for analytics and must never create duplicate purchase events.
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load your orders.")
     } finally {
