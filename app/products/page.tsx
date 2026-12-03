@@ -116,18 +116,31 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
   try {
     const supabase = await createClient()
-    const { data, error } = await supabase
-      .from("products")
-      .select("id,name,slug,description,price,compare_at_price,category,image_url,images,tags,stock,is_active")
-      .eq("is_active", true)
-      .order("created_at", { ascending: false })
+    const pageSize = 500
+    let offset = 0
+    const rows: DatabaseProduct[] = []
+    while (true) {
+      const { data, error } = await supabase
+        .from("products")
+        .select("id,name,slug,description,price,compare_at_price,category,image_url,images,tags,stock,is_active")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(offset, offset + pageSize - 1)
 
-    if (error) {
-      console.error("Could not load catalogue products:", error.message)
-      databaseError = true
-    } else {
-      databaseProducts = ((data ?? []) as DatabaseProduct[]).map(toProduct)
+      if (error) {
+        console.error("Could not load catalogue products:", error.message)
+        databaseError = true
+        break
+      }
+
+      const page = (data ?? []) as DatabaseProduct[]
+      rows.push(...page)
+      if (page.length < pageSize) break
+      offset += pageSize
     }
+
+    if (!databaseError) databaseProducts = rows.map(toProduct)
   } catch (error) {
     console.error("Could not connect to the product catalogue:", error)
     databaseError = true
