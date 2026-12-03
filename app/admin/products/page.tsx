@@ -17,6 +17,9 @@ import {
   Search,
   ExternalLink,
   UploadCloud,
+  ArrowUpDown,
+  History,
+  X,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
@@ -51,6 +54,18 @@ type Product = {
   tags: string[]
   stock: number
   is_active: boolean
+  created_at: string
+}
+
+type StockMovement = {
+  id: string
+  product_id: string | null
+  product_name: string
+  actor_email: string | null
+  previous_stock: number
+  new_stock: number
+  change_quantity: number
+  reason: string
   created_at: string
 }
 
@@ -112,6 +127,12 @@ export default function AdminProductsPage() {
   const [statusFilter, setStatusFilter] = useState("all")
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
+  const [stockMovements, setStockMovements] = useState<StockMovement[]>([])
+  const [loadingMovements, setLoadingMovements] = useState(false)
+  const [adjustingProduct, setAdjustingProduct] = useState<Product | null>(null)
+  const [newStock, setNewStock] = useState("")
+  const [stockReason, setStockReason] = useState("")
+  const [savingStock, setSavingStock] = useState(false)
 
   const loadProducts = useCallback(async () => {
     setLoadingProducts(true)
@@ -146,6 +167,24 @@ export default function AdminProductsPage() {
       )
     } finally {
       setLoadingProducts(false)
+    }
+  }, [])
+
+  const loadStockMovements = useCallback(async () => {
+    setLoadingMovements(true)
+    try {
+      const supabase = createClient()
+      const { data, error: queryError } = await supabase
+        .from("stock_movements")
+        .select("id,product_id,product_name,actor_email,previous_stock,new_stock,change_quantity,reason,created_at")
+        .order("created_at", { ascending: false })
+        .limit(25)
+      if (queryError) throw queryError
+      setStockMovements((data ?? []) as StockMovement[])
+    } catch (err) {
+      setError(err instanceof Error ? "Could not load stock history: " + err.message : "Could not load stock history.")
+    } finally {
+      setLoadingMovements(false)
     }
   }, [])
 
@@ -187,6 +226,7 @@ export default function AdminProductsPage() {
           setRole(staff.role as "admin" | "employee")
           setAuthorized(true)
           await loadProducts()
+          await loadStockMovements()
         }
       } catch {
         if (active) {
@@ -202,7 +242,7 @@ export default function AdminProductsPage() {
     return () => {
       active = false
     }
-  }, [router, loadProducts])
+  }, [router, loadProducts, loadStockMovements])
 
   function startNewProduct() {
     setEditingId(null)
@@ -234,6 +274,51 @@ export default function AdminProductsPage() {
     setFormOpen(true)
     setError("")
     setNotice("")
+  }
+
+  function openStockAdjustment(product: Product) {
+    setAdjustingProduct(product)
+    setNewStock(String(product.stock))
+    setStockReason("")
+    setError("")
+    setNotice("")
+  }
+
+  async function saveStockAdjustment(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!adjustingProduct) return
+    const parsedStock = Number(newStock)
+    if (!Number.isInteger(parsedStock) || parsedStock < 0) {
+      setError("Enter a whole-number stock quantity of zero or more.")
+      return
+    }
+    if (parsedStock === adjustingProduct.stock) {
+      setError("The new stock quantity must be different from the current quantity.")
+      return
+    }
+    if (stockReason.trim().length < 5 || stockReason.trim().length > 240) {
+      setError("Enter a reason between 5 and 240 characters.")
+      return
+    }
+    setSavingStock(true)
+    setError("")
+    setNotice("")
+    try {
+      const supabase = createClient()
+      const { error: rpcError } = await supabase.rpc("adjust_product_stock", {
+        p_product_id: adjustingProduct.id,
+        p_new_stock: parsedStock,
+        p_reason: stockReason.trim(),
+      })
+      if (rpcError) throw rpcError
+      setNotice("Stock updated for " + adjustingProduct.name + ": " + adjustingProduct.stock + " → " + parsedStock + ".")
+      setAdjustingProduct(null)
+      await Promise.all([loadProducts(), loadStockMovements()])
+    } catch (err) {
+      setError(err instanceof Error ? "Could not adjust stock: " + err.message : "Could not adjust stock.")
+    } finally {
+      setSavingStock(false)
+    }
   }
 
   function updateField<K extends keyof ProductForm>(
@@ -344,6 +429,13 @@ export default function AdminProductsPage() {
       return
     }
 
+    const existingProduct = editingId ? products.find((product) => product.id === editingId) : null
+    if (existingProduct && stock !== existingProduct.stock) {
+      setError("Use the Adjust stock action in the product list. Stock changes must include a reason and are recorded in the stock history.")
+      setSaving(false)
+      return
+    }
+
     // Validate the URLs entered by the user BEFORE normalizing them.
     // Google Drive images are converted to an internal /api/drive-image route,
     // which is intentionally relative and must not be re-validated as an external URL.
@@ -430,7 +522,7 @@ export default function AdminProductsPage() {
       images: preservedImages,
       videos,
       tags,
-      stock,
+      stock: existingProduct ? existingProduct.stock : stock,
       is_active: form.is_active,
       updated_at: new Date().toISOString(),
     }
@@ -893,8 +985,12 @@ export default function AdminProductsPage() {
                   step="1"
                   value={form.stock}
                   onChange={(event) => updateField("stock", event.target.value)}
+                  disabled={Boolean(editingId)}
                   required
                 />
+                <span className="mt-1 block text-[11px] text-white/40">
+                  {editingId ? "Use Adjust stock in the catalogue so each change is recorded with a reason." : "Opening stock for a new product."}
+                </span>
               </label>
 
               <label className="text-xs text-white/65 sm:col-span-2">
@@ -1028,6 +1124,38 @@ export default function AdminProductsPage() {
               </div>
             </form>
           </section>
+        )}
+
+        {adjustingProduct && (
+          <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm">
+            <section role="dialog" aria-modal="true" aria-labelledby="stock-adjust-title" className="w-full max-w-md rounded-2xl border border-[#d4af37]/25 bg-[#11110f] p-5 shadow-2xl sm:p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d4af37]">Inventory control</p>
+                  <h2 id="stock-adjust-title" className="mt-2 text-xl font-semibold">Adjust stock</h2>
+                  <p className="mt-1 text-sm text-white/55">{adjustingProduct.name}</p>
+                </div>
+                <button type="button" onClick={() => setAdjustingProduct(null)} aria-label="Close stock adjustment" className="grid size-9 place-items-center rounded-full border border-white/10 text-white/60 hover:text-white"><X className="size-4" /></button>
+              </div>
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3"><p className="text-xs text-white/45">Current stock</p><p className="mt-1 text-2xl font-semibold tabular-nums">{adjustingProduct.stock}</p></div>
+                <div className="rounded-xl border border-[#d4af37]/20 bg-[#d4af37]/[0.05] p-3"><p className="text-xs text-white/45">New stock</p><p className="mt-1 text-2xl font-semibold tabular-nums text-[#e4c878]">{newStock === "" || !Number.isFinite(Number(newStock)) ? "—" : Number(newStock)}</p></div>
+              </div>
+              <form onSubmit={saveStockAdjustment} className="mt-5 space-y-4">
+                <label className="block text-xs text-white/65">New stock quantity
+                  <input className={inputClass} type="number" min="0" step="1" value={newStock} onChange={(event) => setNewStock(event.target.value)} required />
+                </label>
+                <label className="block text-xs text-white/65">Reason for adjustment
+                  <textarea className={inputClass + " min-h-24 resize-y"} value={stockReason} onChange={(event) => setStockReason(event.target.value)} minLength={5} maxLength={240} placeholder="e.g. Received 12 units from supplier, damaged 2 units, stock count correction…" required />
+                  <span className="mt-1 block text-[10px] text-white/35">{stockReason.trim().length}/240 characters · Required for audit history</span>
+                </label>
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <button type="button" onClick={() => setAdjustingProduct(null)} className="min-h-10 rounded-full border border-white/15 px-4 text-sm text-white/70">Cancel</button>
+                  <button type="submit" disabled={savingStock || Number(newStock) === adjustingProduct.stock} className="min-h-10 rounded-full bg-[#d4af37] px-5 text-sm font-semibold text-[#17130c] disabled:opacity-50">{savingStock ? "Saving…" : "Save stock adjustment"}</button>
+                </div>
+              </form>
+            </section>
+          </div>
         )}
 
         <section className="mt-8">
@@ -1164,6 +1292,15 @@ export default function AdminProductsPage() {
                           <div className="flex justify-end gap-1">
                             <button
                               type="button"
+                              onClick={() => openStockAdjustment(product)}
+                              aria-label={"Adjust stock for " + product.name}
+                              title="Adjust stock with reason"
+                              className="grid size-9 place-items-center rounded-lg text-white/60 hover:bg-[#d4af37]/10 hover:text-[#e4c878]"
+                            >
+                              <ArrowUpDown className="size-4" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => startEdit(product)}
                               aria-label={`Edit ${product.name}`}
                               className="grid size-9 place-items-center rounded-lg text-white/60 hover:bg-[#d4af37]/10 hover:text-[#e4c878]"
@@ -1191,6 +1328,42 @@ export default function AdminProductsPage() {
 
                           </div>
                         </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+
+
+        <section className="mt-10">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-medium"><History className="size-4 text-[#d4af37]" /> Stock adjustment history</h2>
+              <p className="mt-1 text-xs text-white/40">Latest 25 changes · staff member, reason and before/after quantities</p>
+            </div>
+            <button type="button" onClick={() => void loadStockMovements()} disabled={loadingMovements} className="inline-flex min-h-9 items-center justify-center gap-2 self-start rounded-full border border-white/10 px-3 text-xs text-white/65 hover:border-[#d4af37]/40 hover:text-[#e4c878] disabled:opacity-50"><RefreshCw className={loadingMovements ? "size-3.5 animate-spin" : "size-3.5"} />Refresh history</button>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-white/10">
+            {loadingMovements && stockMovements.length === 0 ? (
+              <p className="p-7 text-center text-sm text-white/45">Loading stock history…</p>
+            ) : stockMovements.length === 0 ? (
+              <div className="p-8 text-center"><History className="mx-auto size-7 text-white/25" /><p className="mt-2 text-sm text-white/60">No stock adjustments recorded yet</p><p className="mt-1 text-xs text-white/35">New stock changes will appear here with the staff member and reason.</p></div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead className="bg-[#141411] text-xs text-white/45"><tr><th className="px-4 py-3 font-medium">Date</th><th className="px-4 py-3 font-medium">Product</th><th className="px-4 py-3 font-medium">Change</th><th className="px-4 py-3 font-medium">Before → after</th><th className="px-4 py-3 font-medium">Reason</th><th className="px-4 py-3 font-medium">Updated by</th></tr></thead>
+                  <tbody className="divide-y divide-white/[0.07]">
+                    {stockMovements.map((movement) => (
+                      <tr key={movement.id} className="bg-[#0e0e0c]">
+                        <td className="whitespace-nowrap px-4 py-3 text-xs text-white/50">{new Date(movement.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
+                        <td className="px-4 py-3 font-medium">{movement.product_name}</td>
+                        <td className={"px-4 py-3 font-semibold tabular-nums " + (movement.change_quantity > 0 ? "text-emerald-300" : "text-red-300")}>{movement.change_quantity > 0 ? "+" : ""}{movement.change_quantity}</td>
+                        <td className="px-4 py-3 tabular-nums text-white/70">{movement.previous_stock} → {movement.new_stock}</td>
+                        <td className="max-w-xs px-4 py-3 text-xs text-white/60">{movement.reason}</td>
+                        <td className="px-4 py-3 text-xs text-white/50">{movement.actor_email || "Staff account"}</td>
                       </tr>
                     ))}
                   </tbody>
