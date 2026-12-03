@@ -526,8 +526,16 @@ export default function AdminAdvertisingPage() {
         updates.approved_by = userId
         updates.published_by = userId
       }
-      const { error: updateError } = await supabase.from("ad_campaigns").update(updates).eq("id", campaign.id)
+      const { data: updatedCampaign, error: updateError } = await supabase
+        .from("ad_campaigns")
+        .update(updates)
+        .eq("id", campaign.id)
+        .select("id")
+        .maybeSingle()
       if (updateError) throw updateError
+      if (!updatedCampaign?.id) {
+        throw new Error("No campaign was updated. Your permissions may have changed, or the campaign no longer exists.")
+      }
       setNotice(action === "submit" ? "Campaign submitted for approval." : action === "pause" ? "Campaign paused." : action === "archive" ? "Campaign archived." : status === "scheduled" ? "Campaign approved and scheduled." : "Campaign published.")
       await loadData()
     } catch (err) {
