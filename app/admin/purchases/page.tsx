@@ -40,17 +40,33 @@ export default function SupplierReceiptsPage() {
     setError("")
     try {
       const supabase = createClient()
-      const [productResult, receiptResult, itemResult] = await Promise.all([
+      const [productResult, receiptResult] = await Promise.all([
         supabase.from("products").select("id,name,category,stock,is_active").order("name"),
         supabase.from("purchase_receipts").select("id,supplier_name,invoice_number,received_on,freight_paise,other_costs_paise,goods_subtotal_paise,landed_total_paise,received_at").order("received_at", { ascending: false }).limit(100),
-        supabase.from("purchase_receipt_items").select("id,receipt_id,product_id,product_name,quantity_received,quantity_remaining,unit_cost_paise,allocated_extra_cost_paise,landed_unit_cost_paise,line_landed_cost_paise,supplier_sku").order("created_at", { ascending: false }).limit(1000),
       ])
       if (productResult.error) throw productResult.error
       if (receiptResult.error) throw receiptResult.error
-      if (itemResult.error) throw itemResult.error
+      const receiptRows = (receiptResult.data ?? []) as Receipt[]
+      const receiptIds = receiptRows.map(receipt => receipt.id)
+      const itemRows: ReceiptItem[] = []
+      if (receiptIds.length) {
+        const pageSize = 500
+        for (let offset = 0; ; offset += pageSize) {
+          const { data, error: itemError } = await supabase
+            .from("purchase_receipt_items")
+            .select("id,receipt_id,product_id,product_name,quantity_received,quantity_remaining,unit_cost_paise,allocated_extra_cost_paise,landed_unit_cost_paise,line_landed_cost_paise,supplier_sku")
+            .in("receipt_id", receiptIds)
+            .order("created_at", { ascending: false })
+            .range(offset, offset + pageSize - 1)
+          if (itemError) throw itemError
+          const page = (data ?? []) as ReceiptItem[]
+          itemRows.push(...page)
+          if (page.length < pageSize) break
+        }
+      }
       setProducts((productResult.data ?? []) as Product[])
-      setReceipts((receiptResult.data ?? []) as Receipt[])
-      setItems((itemResult.data ?? []) as ReceiptItem[])
+      setReceipts(receiptRows)
+      setItems(itemRows)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load supplier receipts.")
     } finally {
