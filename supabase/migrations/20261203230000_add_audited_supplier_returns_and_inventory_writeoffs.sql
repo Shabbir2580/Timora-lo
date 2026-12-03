@@ -38,7 +38,7 @@ create or replace function public.admin_post_inventory_adjustment(p_adjustment_t
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   v_actor uuid := auth.uid(); v_type text := lower(btrim(coalesce(p_adjustment_type,'')));
-  v_supplier text := nullif(btrim(p_supplier_name),''); v_reference text := nullif(btrim(p_credit_reference,''));
+  v_supplier text := nullif(btrim(p_supplier_name),''); v_reference text := nullif(btrim(p_credit_reference),'');
   v_reason text := btrim(coalesce(p_reason,'')); v_id uuid; v_item jsonb;
   v_batch_id uuid; v_product_id uuid; v_qty integer; v_batch public.purchase_receipt_items%rowtype;
   v_product public.products%rowtype; v_receipt_supplier text; v_previous integer;
