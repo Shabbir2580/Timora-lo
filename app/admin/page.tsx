@@ -119,6 +119,8 @@ export default function AdminDashboardPage() {
       let monthlyOrders = 0
       let paymentAuditCount = 0
       let paymentAuditPaise = 0
+      let lifetimeRefundPaise = 0
+      let monthlyRefundPaise = 0
       let coupons = 0
       let employees = 0
       if (currentRole === "admin" || allowSalesAnalytics) {
@@ -172,8 +174,8 @@ export default function AdminDashboardPage() {
         const paid = (paidRows ?? []).filter((row) => row.order_status !== "cancelled")
         const collectedAt = (row: { payment_provider: string | null; payment_verified_at: string | null; cod_collected_at: string | null }) => row.payment_provider === "cod" ? row.cod_collected_at : row.payment_verified_at
         const confirmedRefunds = refundRows.filter((row) => row.refunded_at)
-        const refundedLifetime = confirmedRefunds.reduce((sum, row) => sum + Number(row.refund_amount_paise || 0), 0)
-        const refundedThisMonth = confirmedRefunds.reduce((sum, row) => {
+        lifetimeRefundPaise = confirmedRefunds.reduce((sum, row) => sum + Number(row.refund_amount_paise || 0), 0)
+        monthlyRefundPaise = confirmedRefunds.reduce((sum, row) => {
           const date = new Date(row.refunded_at as string)
           return date >= monthStart && date <= now ? sum + Number(row.refund_amount_paise || 0) : sum
         }, 0)
@@ -181,8 +183,8 @@ export default function AdminDashboardPage() {
           const date = new Date(row.refunded_at as string)
           return date >= previousMonthStart && date < monthStart ? sum + Number(row.refund_amount_paise || 0) : sum
         }, 0)
-        paidRevenue = paid.reduce((sum, row) => sum + Number(row.total_paise || 0), 0) - refundedLifetime
-        monthlyRevenue = paid.reduce((sum, row) => { const stamp = collectedAt(row); return stamp && new Date(stamp) >= monthStart && new Date(stamp) <= now ? sum + Number(row.total_paise || 0) : sum }, 0) - refundedThisMonth
+        paidRevenue = paid.reduce((sum, row) => sum + Number(row.total_paise || 0), 0) - lifetimeRefundPaise
+        monthlyRevenue = paid.reduce((sum, row) => { const stamp = collectedAt(row); return stamp && new Date(stamp) >= monthStart && new Date(stamp) <= now ? sum + Number(row.total_paise || 0) : sum }, 0) - monthlyRefundPaise
         previousMonthRevenue = paid.reduce((sum, row) => { const stamp = collectedAt(row); return stamp && new Date(stamp) >= previousMonthStart && new Date(stamp) < monthStart ? sum + Number(row.total_paise || 0) : sum }, 0) - refundedPreviousMonth
         paidOrders = paid.length
         const missingCollectionStamp = paid.filter((row) => !collectedAt(row))
@@ -225,6 +227,8 @@ export default function AdminDashboardPage() {
         revenue: paidRevenue,
         monthlyRevenue,
         previousMonthRevenue,
+        lifetimeRefundPaise,
+        monthlyRefundPaise,
         paidOrders,
         monthlyOrders,
         paymentAuditCount,
