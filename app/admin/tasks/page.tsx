@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   ArrowLeft, BarChart3, CheckCircle2, ClipboardCheck, ClipboardList, Clock3,
-  LoaderCircle, MessageSquareText, Plus, RefreshCw, ShieldCheck, Users,
+  LoaderCircle, MessageSquareText, Plus, RefreshCw, Search, ShieldCheck, Users,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
@@ -72,6 +72,10 @@ export default function AdminTasksPage() {
   const [description, setDescription] = useState("")
   const [assignee, setAssignee] = useState("")
   const [taskEmployeeFilter, setTaskEmployeeFilter] = useState("all")
+  const [taskSearch, setTaskSearch] = useState("")
+  const [taskStatusFilter, setTaskStatusFilter] = useState<"all" | TaskStatus>("all")
+  const [taskPriorityFilter, setTaskPriorityFilter] = useState<"all" | Priority>("all")
+  const [taskDueFilter, setTaskDueFilter] = useState<"all" | "overdue" | "upcoming" | "no_date">("all")
   const [priority, setPriority] = useState<Priority>("normal")
   const [dueDate, setDueDate] = useState("")
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({})
@@ -237,6 +241,29 @@ export default function AdminTasksPage() {
 
   const visibleTasks = useMemo(() => tasks
     .filter((task) => role !== "admin" || taskEmployeeFilter === "all" || task.assigned_to === taskEmployeeFilter), [tasks, role, taskEmployeeFilter])
+  const filteredTasks = useMemo(() => {
+    const query = taskSearch.trim().toLocaleLowerCase()
+    const today = localDateKey()
+    const nextWeek = new Date()
+    nextWeek.setDate(nextWeek.getDate() + 7)
+    const nextWeekKey = `${nextWeek.getFullYear()}-${String(nextWeek.getMonth() + 1).padStart(2, "0")}-${String(nextWeek.getDate()).padStart(2, "0")}`
+
+    return visibleTasks.filter((task) => {
+      const searchableText = `${task.title} ${task.description ?? ""}`.toLocaleLowerCase()
+      const overdue = !!task.due_date && task.due_date < today && task.status !== "done"
+      const upcoming = !!task.due_date && task.due_date >= today && task.due_date <= nextWeekKey && task.status !== "done"
+      const matchesSearch = !query || searchableText.includes(query)
+      const matchesStatus = taskStatusFilter === "all" || task.status === taskStatusFilter
+      const matchesPriority = taskPriorityFilter === "all" || task.priority === taskPriorityFilter
+      const matchesDueDate =
+        taskDueFilter === "all" ||
+        (taskDueFilter === "overdue" && overdue) ||
+        (taskDueFilter === "upcoming" && upcoming) ||
+        (taskDueFilter === "no_date" && !task.due_date)
+
+      return matchesSearch && matchesStatus && matchesPriority && matchesDueDate
+    })
+  }, [visibleTasks, taskSearch, taskStatusFilter, taskPriorityFilter, taskDueFilter])
   const taskCounts = useMemo(() => ({
     assigned: visibleTasks.length,
     todo: visibleTasks.filter((task) => task.status === "todo").length,
@@ -317,8 +344,44 @@ export default function AdminTasksPage() {
       </section>}
 
       <section className="mt-7 space-y-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">{role === "admin" ? (taskEmployeeFilter === "all" ? "All assigned tasks" : `Work for ${staff.find((member) => member.user_id === taskEmployeeFilter)?.display_name || "selected employee"}`) : "Your assigned tasks"}</h2><p className="mt-1 text-xs text-white/35">{role === "admin" ? "Review submitted work here; approve it or request changes." : "Start a task, submit your finished work, and follow review feedback."}</p></div><span className="text-xs text-white/40">{visibleTasks.length} task(s)</span></div>
-        {loading && tasks.length === 0 ? <div className="rounded-2xl border border-white/10 bg-[#101112] p-10 text-center"><LoaderCircle className="mx-auto size-6 animate-spin text-[#d9b65d]" /><p className="mt-3 text-sm text-white/50">Loading assigned work…</p></div> : visibleTasks.length === 0 ? <div className="rounded-2xl border border-white/10 bg-[#101112] p-10 text-center"><ClipboardList className="mx-auto size-8 text-[#d9b65d]/60" /><p className="mt-3 text-sm text-white/65">{taskError ? "Tasks are unavailable until the database issue is fixed." : "No tasks found."}</p><p className="mt-1 text-xs text-white/40">{role === "admin" ? "Assign the first task using the form above." : "Your administrator has not assigned work to you yet."}</p></div> : visibleTasks.map((task) => {
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">{role === "admin" ? (taskEmployeeFilter === "all" ? "All assigned tasks" : `Work for ${staff.find((member) => member.user_id === taskEmployeeFilter)?.display_name || "selected employee"}`) : "Your assigned tasks"}</h2><p className="mt-1 text-xs text-white/35">{role === "admin" ? "Review submitted work here; approve it or request changes." : "Start a task, submit your finished work, and follow review feedback."}</p></div><span className="text-xs text-white/40">{filteredTasks.length} of {visibleTasks.length} task(s)</span></div>
+        <div className="grid gap-3 rounded-2xl border border-white/[0.08] bg-[#101112] p-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.6fr)_repeat(3,minmax(130px,1fr))_auto]">
+          <label className="relative block sm:col-span-2 xl:col-span-1">
+            <span className="sr-only">Search tasks</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-white/35" />
+            <input value={taskSearch} onChange={(event) => setTaskSearch(event.target.value)} placeholder="Search task title or instructions" className="min-h-11 w-full rounded-lg border border-white/10 bg-black/30 pl-9 pr-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-[#d9b65d]" />
+          </label>
+          <label className="block text-[11px] text-white/45">Status
+            <select value={taskStatusFilter} onChange={(event) => setTaskStatusFilter(event.target.value as "all" | TaskStatus)} className="mt-1 min-h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white outline-none focus:border-[#d9b65d]">
+              <option value="all">All statuses</option>
+              <option value="todo">To do</option>
+              <option value="in_progress">In progress</option>
+              <option value="submitted">Awaiting approval</option>
+              <option value="needs_changes">Changes requested</option>
+              <option value="done">Approved · completed</option>
+            </select>
+          </label>
+          <label className="block text-[11px] text-white/45">Priority
+            <select value={taskPriorityFilter} onChange={(event) => setTaskPriorityFilter(event.target.value as "all" | Priority)} className="mt-1 min-h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white outline-none focus:border-[#d9b65d]">
+              <option value="all">All priorities</option>
+              <option value="high">High</option>
+              <option value="normal">Normal</option>
+              <option value="low">Low</option>
+            </select>
+          </label>
+          <label className="block text-[11px] text-white/45">Deadline
+            <select value={taskDueFilter} onChange={(event) => setTaskDueFilter(event.target.value as typeof taskDueFilter)} className="mt-1 min-h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white outline-none focus:border-[#d9b65d]">
+              <option value="all">Any deadline</option>
+              <option value="overdue">Overdue</option>
+              <option value="upcoming">Due within 7 days</option>
+              <option value="no_date">No due date</option>
+            </select>
+          </label>
+          <div className="flex items-end">
+            <button type="button" onClick={() => { setTaskSearch(""); setTaskStatusFilter("all"); setTaskPriorityFilter("all"); setTaskDueFilter("all"); if (role === "admin") setTaskEmployeeFilter("all") }} className="min-h-11 w-full rounded-lg border border-white/10 px-3 text-xs text-white/65 transition hover:border-[#d9b65d]/40 hover:text-[#e4cc8d]">Clear filters</button>
+          </div>
+        </div>
+        {loading && tasks.length === 0 ? <div className="rounded-2xl border border-white/10 bg-[#101112] p-10 text-center"><LoaderCircle className="mx-auto size-6 animate-spin text-[#d9b65d]" /><p className="mt-3 text-sm text-white/50">Loading assigned work…</p></div> : filteredTasks.length === 0 ? <div className="rounded-2xl border border-white/10 bg-[#101112] p-10 text-center"><ClipboardList className="mx-auto size-8 text-[#d9b65d]/60" /><p className="mt-3 text-sm text-white/65">{taskError ? "Tasks are unavailable until the database issue is fixed." : visibleTasks.length > 0 ? "No tasks match these filters." : "No tasks found."}</p><p className="mt-1 text-xs text-white/40">{visibleTasks.length > 0 ? "Change or clear the filters to see more work." : role === "admin" ? "Assign the first task using the form above." : "Your administrator has not assigned work to you yet."}</p></div> : filteredTasks.map((task) => {
           const assignedMember = staff.find((member) => member.user_id === task.assigned_to)
           const overdue = !!task.due_date && task.due_date < localDateKey() && task.status !== "done"
           const busy = busyTaskId === task.id
