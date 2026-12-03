@@ -150,6 +150,21 @@ export default async function ProductDetailPage({
   if (!data) notFound()
 
   const product = toProduct(data as DatabaseProduct)
+  // Match catalogue cards: only approved customer reviews contribute to the public score.
+  const { data: approvedReviews, error: reviewError } = await supabase
+    .from("product_reviews")
+    .select("rating")
+    .eq("product_id", data.id)
+    .eq("status", "approved")
+  if (reviewError) {
+    console.error("Could not load approved product reviews:", reviewError.message)
+  } else if (approvedReviews?.length) {
+    const ratings = approvedReviews.map((review) => Number(review.rating)).filter((rating) => Number.isFinite(rating) && rating >= 1 && rating <= 5)
+    if (ratings.length) {
+      product.rating = Math.round((ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length) * 10) / 10
+      product.reviewCount = ratings.length
+    }
+  }
 
   // Prefer same-category items, then fill gaps with relevant active products.
   const { data: categoryRows, error: categoryError } = await supabase
