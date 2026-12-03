@@ -66,6 +66,57 @@ function normalizeVariant(_product: Product, _variant: string): string {
   return "Default"
 }
 
+function recordAttributedAddToCart(productId: string) {
+  try {
+    if (typeof window === "undefined") return
+    const raw = window.sessionStorage.getItem("timora_last_ad_click")
+    if (!raw) return
+    const attribution = JSON.parse(raw) as {
+      campaignId?: unknown
+      clickId?: unknown
+      placement?: unknown
+      at?: unknown
+    }
+    const validPlacements = [
+      "homepage_hero",
+      "featured_product",
+      "category_banner",
+      "deals_banner",
+      "homepage_secondary",
+    ]
+    if (
+      typeof attribution.campaignId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attribution.campaignId) ||
+      typeof attribution.clickId !== "string" ||
+      !/^[0-9a-f-]{36}$/i.test(attribution.clickId) ||
+      typeof attribution.placement !== "string" ||
+      !validPlacements.includes(attribution.placement) ||
+      typeof attribution.at !== "number" ||
+      !Number.isFinite(attribution.at) ||
+      Date.now() - attribution.at < 0 ||
+      Date.now() - attribution.at > 30 * 24 * 60 * 60 * 1000
+    ) return
+
+    void import("@/lib/supabase/client").then(({ createClient }) => {
+      const supabase = createClient()
+      return supabase.rpc("record_ad_event", {
+        p_event_key: crypto.randomUUID(),
+        p_campaign_id: attribution.campaignId as string,
+        p_event_type: "add_to_cart",
+        p_placement: attribution.placement as string,
+        p_product_id: productId,
+        p_order_id: null,
+        p_click_id: attribution.clickId as string,
+        p_session_key: window.sessionStorage.getItem("timora_ad_session"),
+      })
+    }).catch(() => {
+      // Attribution is optional and must never block adding a product to the cart.
+    })
+  } catch {
+    // Ignore unavailable storage or malformed attribution; shopping must continue.
+  }
+}
+
 function restoreCartLine(value: unknown): CartLine | null {
   if (!value || typeof value !== "object") return null
 
@@ -182,6 +233,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const safeQuantity = normalizeQuantity(product, quantity)
 
     if (safeQuantity === 0) return
+
+    recordAttributedAddToCart(product.id)
 
     setLines((previous) => {
       const existing = previous.find(
