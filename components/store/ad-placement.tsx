@@ -85,6 +85,10 @@ export function AdPlacement({ placement, className = "" }: Props) {
           .from("ad_public_campaigns")
           .select("id,campaign_type,placement,headline,description,image_url,media_type,destination_url,product_id,starts_at,ends_at,advertiser_type")
           .eq("placement", placement)
+          // Pick a predictable winner when several eligible campaigns share a slot:
+          // latest scheduled start first, then most recently created.
+          .order("starts_at", { ascending: false, nullsFirst: false })
+          .order("created_at", { ascending: false })
           .limit(1)
         if (error) throw error
         if (!active) return
