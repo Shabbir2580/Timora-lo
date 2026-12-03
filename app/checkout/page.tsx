@@ -662,6 +662,53 @@ export default function CheckoutPage() {
         )
       }
 
+      // Save a verified campaign click against the order now, while the browser
+      // session is available. The database records the purchase later, only when
+      // the order payment state becomes paid (UPI/manual, Razorpay or COD).
+      try {
+        const rawAttribution = window.sessionStorage.getItem("timora_last_ad_click")
+        const rawSessionKey = window.sessionStorage.getItem("timora_ad_session")
+        if (rawAttribution && rawSessionKey) {
+          const attribution = JSON.parse(rawAttribution) as {
+            campaignId?: unknown
+            clickId?: unknown
+            placement?: unknown
+            at?: unknown
+          }
+          const validPlacements = [
+            "homepage_hero",
+            "featured_product",
+            "category_banner",
+            "deals_banner",
+            "homepage_secondary",
+          ]
+          const age = typeof attribution.at === "number" ? Date.now() - attribution.at : -1
+          const validUuid = (value: unknown) =>
+            typeof value === "string" &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+          if (
+            validUuid(attribution.campaignId) &&
+            validUuid(attribution.clickId) &&
+            typeof attribution.placement === "string" &&
+            validPlacements.includes(attribution.placement) &&
+            /^[A-Za-z0-9_-]{8,100}$/.test(rawSessionKey) &&
+            age >= 0 &&
+            age <= 30 * 24 * 60 * 60 * 1000
+          ) {
+            const { error: attributionError } = await supabase.rpc("attach_my_order_ad_attribution", {
+              p_order_id: result.orderId,
+              p_campaign_id: attribution.campaignId,
+              p_click_id: attribution.clickId,
+              p_session_key: rawSessionKey,
+              p_placement: attribution.placement,
+            })
+            if (attributionError) console.warn("Order ad attribution was not attached:", attributionError.message)
+          }
+        }
+      } catch {
+        // Attribution is optional and must never block order creation or payment.
+      }
+
       if (paymentMethod === "razorpay") {
         const gateway = result.razorpay
         if (!gateway?.keyId || !gateway.orderId || !Number.isFinite(gateway.amount)) {
@@ -701,50 +748,6 @@ export default function CheckoutPage() {
                 const verification = await verificationResponse.json().catch(() => ({})) as { success?: boolean; error?: string }
                 if (!verificationResponse.ok || !verification.success) {
                   throw new Error(verification.error || "Payment was returned but could not be verified. Contact Timora support before retrying.")
-                }
-                // Record a paid conversion only after the server has verified capture.
-                // Attribution is best-effort and must never turn a successful payment into a checkout failure.
-                try {
-                  const rawAttribution = window.sessionStorage.getItem("timora_last_ad_click")
-                  if (rawAttribution) {
-                    const attribution = JSON.parse(rawAttribution) as {
-                      campaignId?: unknown
-                      clickId?: unknown
-                      placement?: unknown
-                      at?: unknown
-                    }
-                    const validPlacements = [
-                      "homepage_hero",
-                      "featured_product",
-                      "category_banner",
-                      "deals_banner",
-                      "homepage_secondary",
-                    ]
-                    const age = typeof attribution.at === "number" ? Date.now() - attribution.at : -1
-                    if (
-                      typeof attribution.campaignId === "string" &&
-                      typeof attribution.clickId === "string" &&
-                      typeof attribution.placement === "string" &&
-                      validPlacements.includes(attribution.placement) &&
-                      age >= 0 &&
-                      age <= 30 * 24 * 60 * 60 * 1000
-                    ) {
-                      void supabase.rpc("record_ad_event", {
-                        p_event_key: crypto.randomUUID(),
-                        p_campaign_id: attribution.campaignId,
-                        p_event_type: "purchase",
-                        p_placement: attribution.placement,
-                        p_product_id: null,
-                        p_order_id: result.orderId,
-                        p_click_id: attribution.clickId,
-                        p_session_key: window.sessionStorage.getItem("timora_ad_session"),
-                      }).then(({ error: attributionError }) => {
-                        if (attributionError) console.warn("Ad purchase attribution was not recorded:", attributionError.message)
-                      })
-                    }
-                  }
-                } catch {
-                  // Ignore unavailable or malformed attribution data.
                 }
                 resolve()
               } catch (verificationError) {
