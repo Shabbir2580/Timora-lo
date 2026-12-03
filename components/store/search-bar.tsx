@@ -6,7 +6,6 @@ import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { Search, Clock, TrendingUp, X } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { categories } from "@/lib/data"
 import { createClient } from "@/lib/supabase/client"
 
 type SearchProduct = {
@@ -20,7 +19,7 @@ type SearchProduct = {
 }
 
 const RECENT_SEARCHES_KEY = "timora-recent-searches-v1"
-const popular = ["watches", "bags", "perfume", "accessories"]
+const popular = ["watches", "bags", "electronics", "perfume", "accessories"]
 
 export function SearchBar({ className, initialQuery = "", luxury = false }: { className?: string; initialQuery?: string; luxury?: boolean }) {
   const [open, setOpen] = useState(false)
@@ -204,7 +203,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
                   <Clock className="size-3.5" aria-hidden /> Recent searches
                 </p>
                 <ul className="space-y-1">
-                  {(recentSearches.length ? recentSearches : ["watches", "headphones", "attar"]).map((term) => (
+                  {(recentSearches.length ? recentSearches : ["watches", "bags", "perfume"]).map((term) => (
                     <li key={term}>
                       <button
                         type="button"
