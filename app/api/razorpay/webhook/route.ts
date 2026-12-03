@@ -7,6 +7,7 @@ export const runtime = "nodejs"
 type Entity = {
   id?: string
   order_id?: string
+  payment_id?: string
   amount?: number
   currency?: string
   status?: string
@@ -17,8 +18,11 @@ type RazorpayWebhookBody = {
   payload?: {
     payment?: { entity?: Entity }
     order?: { entity?: Entity }
+    refund?: { entity?: Entity }
   }
 }
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 export async function POST(request: Request) {
   try {
@@ -42,6 +46,57 @@ export async function POST(request: Request) {
 
     let body: RazorpayWebhookBody
     try { body = JSON.parse(rawBody) as RazorpayWebhookBody } catch { return NextResponse.json({ error: "Invalid webhook payload." }, { status: 400 }) }
+
+    const admin = createSupabaseAdminClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    })
+
+    const refundEvents: Record<string, "pending" | "processed" | "failed"> = {
+      "refund.created": "pending",
+      "refund.processed": "processed",
+      "refund.failed": "failed",
+    }
+    const refundEventStatus = refundEvents[body.event || ""]
+    if (refundEventStatus) {
+      const refund = body.payload?.refund?.entity
+      const returnRequestId = refund?.notes?.return_request_id
+      const idempotencyKey = refund?.notes?.idempotency_key
+      if (!refund?.id || !/^rfnd_[A-Za-z0-9]+$/.test(refund.id)
+        || !refund.payment_id || !/^pay_[A-Za-z0-9]+$/.test(refund.payment_id)
+        || typeof refund.amount !== "number" || !Number.isSafeInteger(refund.amount) || refund.amount <= 0
+        || !returnRequestId || !uuidPattern.test(returnRequestId)
+        || !idempotencyKey || !/^[A-Za-z0-9_-]{10,64}$/.test(idempotencyKey)) {
+        return NextResponse.json({ received: true, ignored: true, reason: "Refund is not linked to a valid Timora attempt." })
+      }
+      if (refund.status && refund.status !== refundEventStatus) {
+        return NextResponse.json({ received: true, ignored: true, reason: "Refund event and entity status do not match." })
+      }
+
+      const { data: reconciled, error: reconcileError } = await admin.rpc("complete_razorpay_return_refund", {
+        p_return_request_id: returnRequestId,
+        p_refund_id: refund.id,
+        p_amount_paise: refund.amount,
+        p_gateway_status: refundEventStatus,
+        p_payment_id: refund.payment_id,
+        p_idempotency_key: idempotencyKey,
+        p_actor_id: null,
+      })
+      if (reconcileError) {
+        // Old webhook deliveries can arrive after an attempt has been replaced.
+        // They must not downgrade or overwrite the newer refund attempt.
+        if (reconcileError.message.includes("active refund attempt")
+          || reconcileError.message.includes("not awaiting a gateway refund")) {
+          return NextResponse.json({ received: true, ignored: true, reason: "Stale refund event." })
+        }
+        console.error("Razorpay refund webhook reconciliation failed:", reconcileError.message)
+        return NextResponse.json({ error: "Refund reconciliation failed." }, { status: 500 })
+      }
+      if (!(reconciled as { success?: boolean } | null)?.success) {
+        return NextResponse.json({ error: "Refund reconciliation was not confirmed." }, { status: 500 })
+      }
+      return NextResponse.json({ received: true, success: true, refundStatus: refundEventStatus })
+    }
+
     if (!["payment.captured", "order.paid"].includes(body.event || "")) {
       return NextResponse.json({ received: true, ignored: true })
     }
@@ -53,9 +108,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true, ignored: true })
     }
 
-    const admin = createSupabaseAdminClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    })
     const { data: order, error: orderError } = await admin
       .from("orders")
       .select("id,total_paise,payment_reference,payment_status,order_status")
@@ -81,8 +133,6 @@ export async function POST(request: Request) {
     })
     if (finalizeError || !finalized?.success) {
       console.error("Razorpay webhook could not finalize order:", finalizeError?.message || "Finalization RPC returned success=false")
-      // Return a non-2xx response so Razorpay retries delivery instead of treating
-      // an unfinalized paid order as successfully handled.
       return NextResponse.json({ error: "Order finalization failed." }, { status: 500 })
     }
     return NextResponse.json({ received: true, success: true })
