@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import {
-  ArrowRight, BadgeCheck, Bell, ChevronRight, Gift, GitCompareArrows, Heart, LogOut, MapPin, Package, Pencil,
+  ArrowRight, BadgeCheck, Bell, ChevronRight, Gift, GitCompareArrows, Heart, LogOut, MapPin, MessageSquare, Package, Pencil,
   RefreshCw, ShieldCheck, ShoppingBag, Truck,
 } from "lucide-react"
 
@@ -81,7 +81,8 @@ export default function AccountPage() {
     { href: "/notifications", title: "Notifications", detail: "Payment and order progress updates", icon: Bell },
     { href: "/compare", title: "Compare products", detail: "Review saved products side by side", icon: GitCompareArrows },
     { href: "/checkout", title: "Buy again", detail: "Find your next favourite", icon: ShoppingBag },
-    { href: "/returns", title: "Returns & help", detail: "Get help with an order", icon: RefreshCw },
+    { href: "/returns", title: "Returns & help", detail: "Start a return or refund request", icon: RefreshCw },
+    { href: "/support", title: "Support tickets", detail: "Create and track a support request", icon: MessageSquare },
   ]
 
   if (loading) return <main className="min-h-[70vh] bg-[#0b0b0a] px-4 py-20 text-center text-sm text-white/60">Loading your Timora account…</main>
