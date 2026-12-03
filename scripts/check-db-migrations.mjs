@@ -126,7 +126,7 @@ const dashboard = read("app/admin/page.tsx");
 assert.match(adminOrders, /review_cod_order/i, "COD order review must use the guarded database RPC.");
 assert.match(adminOrders, /verify_order_payment/i, "Manual payment verification must use the guarded database RPC.");
 assert.match(adminOrders, /update_order_delivery/i, "Delivery updates must use the guarded database RPC.");
-const deliveredOrderDeletion = read("supabase/migrations/20261203104500_allow_admin_delete_delivered_orders_with_loyalty_audit.sql");
+const deliveredOrderDeletion = read("supabase/migrations/20261203103931_allow_admin_delete_delivered_orders_with_loyalty_audit.sql");
 assert.match(adminOrders, /if \(!deletablePending && !deletableCancelled && !deletableDelivered\)/i, "Order deletion must be limited to eligible pending, cancelled, and delivered orders.");
 assert.match(adminOrders, /order\.order_status === "delivered"/i, "The admin UI must expose deletion for delivered orders without a time limit.");
 assert.doesNotMatch(adminOrders, /isRecentlyDelivered|RECENT_DELIVERY_DELETE_WINDOW_MS|Delivered \\(7 days\\)/i, "Delivered-order deletion must not retain the obsolete seven-day restriction.");
