@@ -19,7 +19,7 @@ export function MobileBottomNav() {
   const { count } = useCart()
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card lg:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
       <ul className="mx-auto flex max-w-md items-stretch justify-between px-1">
         {tabs.map(({ href, label, icon: Icon }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href)
