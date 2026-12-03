@@ -720,29 +720,49 @@ export default function AdminProductsPage() {
           </div>
         </div>
 
-        <div className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           <div className="rounded-xl border border-white/10 bg-[#11110f] p-4">
             <div className="flex items-center gap-2 text-xs text-white/50">
               <Package className="size-4 text-[#d4af37]" />
               Total products
             </div>
-            <p className="mt-3 text-2xl font-semibold">{products.length}</p>
+            <p className="mt-3 text-2xl font-semibold tabular-nums">{products.length}</p>
           </div>
           <div className="rounded-xl border border-white/10 bg-[#11110f] p-4">
             <div className="flex items-center gap-2 text-xs text-white/50">
               <Eye className="size-4 text-[#d4af37]" />
               Active products
             </div>
-            <p className="mt-3 text-2xl font-semibold">
+            <p className="mt-3 text-2xl font-semibold tabular-nums">
               {products.filter((product) => product.is_active).length}
             </p>
           </div>
-          <div className="col-span-2 rounded-xl border border-white/10 bg-[#11110f] p-4 lg:col-span-1">
+          <button type="button" onClick={() => setStatusFilter("low-stock")} className="rounded-xl border border-amber-300/20 bg-amber-300/[0.04] p-4 text-left transition hover:border-amber-300/40">
+            <div className="flex items-center gap-2 text-xs text-amber-200/75">
+              <Package className="size-4" />
+              Low stock · 1–5
+            </div>
+            <p className="mt-3 text-2xl font-semibold tabular-nums text-amber-100">
+              {products.filter((product) => product.stock > 0 && product.stock <= 5).length}
+            </p>
+            <span className="mt-1 block text-[10px] text-white/35">View products</span>
+          </button>
+          <button type="button" onClick={() => setStatusFilter("out-of-stock")} className="rounded-xl border border-red-300/20 bg-red-300/[0.04] p-4 text-left transition hover:border-red-300/40">
+            <div className="flex items-center gap-2 text-xs text-red-200/75">
+              <Package className="size-4" />
+              Out of stock
+            </div>
+            <p className="mt-3 text-2xl font-semibold tabular-nums text-red-100">
+              {products.filter((product) => product.stock <= 0).length}
+            </p>
+            <span className="mt-1 block text-[10px] text-white/35">View products</span>
+          </button>
+          <div className="rounded-xl border border-white/10 bg-[#11110f] p-4">
             <div className="flex items-center gap-2 text-xs text-white/50">
               <Package className="size-4 text-[#d4af37]" />
               Units in stock
             </div>
-            <p className="mt-3 text-2xl font-semibold">
+            <p className="mt-3 text-2xl font-semibold tabular-nums">
               {products.reduce((total, product) => total + product.stock, 0)}
             </p>
           </div>
