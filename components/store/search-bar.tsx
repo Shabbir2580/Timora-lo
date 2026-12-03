@@ -19,7 +19,6 @@ type SearchProduct = {
 }
 
 const RECENT_SEARCHES_KEY = "timora-recent-searches-v1"
-const popular = ["watches", "bags", "electronics", "perfume", "accessories"]
 
 export function SearchBar({ className, initialQuery = "", luxury = false }: { className?: string; initialQuery?: string; luxury?: boolean }) {
   const [open, setOpen] = useState(false)
@@ -28,6 +27,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
   const [matches, setMatches] = useState<SearchProduct[]>([])
   const [loading, setLoading] = useState(false)
   const [searchError, setSearchError] = useState(false)
+  const [popularCategories, setPopularCategories] = useState<string[]>([])
   const router = useRouter()
   const containerRef = useRef<HTMLDivElement>(null)
   const suggestionsId = useId()
@@ -35,6 +35,38 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
   useEffect(() => {
     setQuery(initialQuery)
   }, [initialQuery])
+  useEffect(() => {
+    let active = true
+    async function loadPopularCategories() {
+      try {
+        const supabase = createClient()
+        const { data, error } = await supabase
+          .from("products")
+          .select("category")
+          .eq("is_active", true)
+          .not("category", "is", null)
+          .order("category", { ascending: true })
+          .limit(500)
+        if (error) throw error
+        const counts = new Map<string, number>()
+        for (const row of data ?? []) {
+          const category = typeof row.category === "string" ? row.category.trim() : ""
+          if (category) counts.set(category, (counts.get(category) ?? 0) + 1)
+        }
+        const categories = [...counts.entries()]
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          .slice(0, 5)
+          .map(([category]) => category)
+        if (active) setPopularCategories(categories)
+      } catch (error) {
+        console.error("Could not load live search categories:", error)
+        if (active) setPopularCategories([])
+      }
+    }
+    void loadPopularCategories()
+    return () => { active = false }
+  }, [])
+
 
   useEffect(() => {
     try {
@@ -218,10 +250,10 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
               </div>
               <div>
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  <TrendingUp className="size-3.5" aria-hidden /> Popular searches
+                  <TrendingUp className="size-3.5" aria-hidden /> Popular categories
                 </p>
                 <ul className="space-y-1">
-                  {popular.map((term) => (
+                  {popularCategories.map((term) => (
                     <li key={term}>
                       <button
                         type="button"
@@ -286,10 +318,10 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
 
           {!query && (
             <div className="flex flex-wrap gap-2 border-t border-border p-3">
-              {popular.slice(0, 5).map((term) => (
+              {popularCategories.map((term) => (
                 <Link
                   key={term}
-                  href={`/products?category=${encodeURIComponent(term.toLowerCase().replace(/[^a-z0-9]+/g, "-"))}`}
+                  href={`/products?category=${encodeURIComponent(term.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""))}`}
                   onMouseDown={() => setOpen(false)}
                   className={cn("rounded-full border px-3 py-1.5 text-xs font-medium transition-colors", luxury ? "border-[#d4af37]/25 bg-white/[0.02] text-white/75 hover:border-[#d4af37]/60 hover:bg-[#d4af37]/10 hover:text-[#f5d76e]" : "border-border hover:bg-accent")}
                 >
