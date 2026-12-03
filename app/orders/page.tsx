@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -13,6 +13,7 @@ import {
   MapPin,
   CreditCard,
   AlertCircle,
+  Search,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { InvoiceButton } from "@/components/store/invoice-button"
@@ -154,6 +155,8 @@ export default function CustomerOrdersPage() {
   const [userName, setUserName] = useState("")
   const [cancellingId, setCancellingId] = useState<string | null>(null)
   const [notice, setNotice] = useState("")
+  const [orderSearch, setOrderSearch] = useState("")
+  const [statusFilter, setStatusFilter] = useState("all")
 
   const loadOrders = useCallback(async () => {
     setLoading(true)
@@ -233,6 +236,19 @@ export default function CustomerOrdersPage() {
     }
   }, [router])
 
+  const filteredOrders = useMemo(() => {
+    const query = orderSearch.trim().toLocaleLowerCase()
+    return orders.filter((order) => {
+      const searchable = [
+        order.id,
+        order.id.replace(/-/g, "").slice(0, 8),
+        ...(order.order_items ?? []).map((item) => item.product_name),
+      ].join(" ").toLocaleLowerCase()
+      return (!query || searchable.includes(query)) &&
+        (statusFilter === "all" || order.order_status === statusFilter)
+    })
+  }, [orders, orderSearch, statusFilter])
+
   async function cancelPendingOrder(orderId: string) {
     if (!window.confirm("Cancel this unpaid pending order? Its stock reservation will be released.")) return
     setCancellingId(orderId)
@@ -298,6 +314,31 @@ export default function CustomerOrdersPage() {
           </div>
         )}
 
+        {!loading && orders.length > 0 && (
+          <section className="mt-7 grid gap-3 rounded-2xl border border-white/10 bg-[#11110f] p-3 sm:grid-cols-[minmax(220px,1fr)_220px_auto] sm:items-end">
+            <label className="relative block">
+              <span className="mb-1.5 block text-xs text-white/50">Find an order or product</span>
+              <Search className="pointer-events-none absolute left-3 top-[38px] size-4 text-white/35" />
+              <input value={orderSearch} onChange={(event) => setOrderSearch(event.target.value)} placeholder="Order ID or product name" className="min-h-11 w-full rounded-lg border border-white/10 bg-black/25 pl-9 pr-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-[#d4af37]" />
+            </label>
+            <label className="block text-xs text-white/50">Order status
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="mt-1.5 min-h-11 w-full rounded-lg border border-white/10 bg-black/25 px-3 text-sm text-white outline-none focus:border-[#d4af37]">
+                <option value="all">All orders</option>
+                <option value="pending_payment">Payment pending</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="processing">Processing</option>
+                <option value="shipped">Shipped</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </label>
+            <div className="flex items-center justify-between gap-3 sm:justify-end">
+              <span className="text-xs text-white/40">{filteredOrders.length} of {orders.length}</span>
+              <button type="button" onClick={() => { setOrderSearch(""); setStatusFilter("all") }} className="min-h-11 rounded-lg border border-white/10 px-4 text-xs text-white/65 transition hover:border-[#d4af37]/40 hover:text-[#e4c878]">Clear</button>
+            </div>
+          </section>
+        )}
+
         {loading ? (
           <div className="mt-8 rounded-2xl border border-white/10 bg-[#11110f] p-10 text-center text-sm text-white/55">
             Loading your orders…
@@ -313,7 +354,14 @@ export default function CustomerOrdersPage() {
           </div>
         ) : (
           <div className="mt-7 space-y-5">
-            {orders.map((order) => {
+            {filteredOrders.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-[#11110f] px-6 py-12 text-center">
+                <Package className="mx-auto size-8 text-[#d4af37]/60" />
+                <h2 className="mt-3 font-medium">No matching orders</h2>
+                <p className="mt-1 text-sm text-white/45">Try another order ID, product name or status filter.</p>
+                <button type="button" onClick={() => { setOrderSearch(""); setStatusFilter("all") }} className="mt-4 min-h-10 rounded-full border border-[#d4af37]/30 px-4 text-xs text-[#e4c878]">Clear filters</button>
+              </div>
+            ) : filteredOrders.map((order) => {
               const statusLabel = order.order_status.replaceAll("_", " ")
               const paymentLabel = order.payment_status.replaceAll("_", " ")
               return (
