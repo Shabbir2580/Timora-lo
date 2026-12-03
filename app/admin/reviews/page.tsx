@@ -25,16 +25,28 @@ export default function AdminReviewsPage() {
     setLoading(true); setError("")
     try {
       const supabase = createClient()
-      const { data, error: queryError } = await supabase.from("product_reviews").select("id,product_id,customer_id,rating,title,body,status,created_at").order("created_at", { ascending: false })
-      if (queryError) throw queryError
-      const rows = (data ?? []) as ReviewRow[]
+      const rows: ReviewRow[] = []
+      for (let offset = 0; ; offset += 500) {
+        const { data, error: queryError } = await supabase.from("product_reviews")
+          .select("id,product_id,customer_id,rating,title,body,status,created_at")
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
+          .range(offset, offset + 499)
+        if (queryError) throw queryError
+        const page = (data ?? []) as ReviewRow[]
+        rows.push(...page)
+        if (page.length < 500) break
+      }
       setReviews(rows)
       const ids = [...new Set(rows.map((row) => row.product_id))]
-      if (ids.length) {
-        const { data: productRows, error: productError } = await supabase.from("products").select("id,name,slug").in("id", ids)
+      const productMap: Record<string, ProductRow> = {}
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        const batch = ids.slice(offset, offset + 100)
+        const { data: productRows, error: productError } = await supabase.from("products").select("id,name,slug").in("id", batch)
         if (productError) throw productError
-        setProducts(Object.fromEntries(((productRows ?? []) as ProductRow[]).map((row) => [row.id, row])))
-      } else setProducts({})
+        for (const product of (productRows ?? []) as ProductRow[]) productMap[product.id] = product
+      }
+      setProducts(productMap)
     } catch (err) { setError(err instanceof Error ? err.message : "Could not load reviews.") }
     finally { setLoading(false) }
   }, [])
