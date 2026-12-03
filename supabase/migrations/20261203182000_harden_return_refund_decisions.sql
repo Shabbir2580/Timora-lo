@@ -77,6 +77,10 @@ begin
     raise exception 'confirmed refund details cannot be changed';
   end if;
 
+  if new.status <> 'refunded' and new.refund_amount_paise is distinct from old.refund_amount_paise then
+    raise exception 'refund amount can only be recorded when confirming a refund';
+  end if;
+
   if new.refund_amount_paise is not null then
     if new.refund_amount_paise <= 0 then
       raise exception 'refund amount must be greater than zero';
@@ -137,7 +141,7 @@ declare
   v_actor uuid := auth.uid();
   v_return public.return_requests%rowtype;
   v_note text := left(btrim(coalesce(p_staff_note, '')), 1500);
-  v_refund_reference text := nullif(left(btrim(coalesce(p_refund_reference, '')), 160), '');
+  v_refund_reference text := case when p_status = 'refunded' then nullif(left(btrim(coalesce(p_refund_reference, '')), 160), '') else null end;
   v_new_amount bigint;
   v_old_note text := '';
 begin
@@ -168,7 +172,7 @@ begin
     raise exception 'return request not found';
   end if;
 
-  v_new_amount := coalesce(p_refund_amount_paise, v_return.refund_amount_paise);
+  v_new_amount := case when p_status = 'refunded' then coalesce(p_refund_amount_paise, v_return.refund_amount_paise) else v_return.refund_amount_paise end;
   select coalesce(staff_note, '') into v_old_note
     from public.return_request_staff_notes
    where return_request_id = p_return_request_id;
