@@ -98,7 +98,10 @@ assert.match(advertisingViews, /Public may read live campaign rows[\s\S]*?timora
 const campaignDelete = read("supabase/migrations/20261018080000_secure_delete_ad_campaign_rpc.sql");
 const advertisingAdmin = read("app/admin/advertising/page.tsx");
 const cartContext = read("lib/cart-context.tsx");
-const checkoutPage = read("app/checkout/page.tsx");
+const advertisingEventHardening = read("supabase/migrations/20261203105123_harden_public_ad_event_attribution.sql");
+assert.match(advertisingEventHardening, /p_event_type = 'add_to_cart'[\s\S]*?click_event\.click_id = p_click_id[\s\S]*?click_event\.session_key = p_session_key/i, "Add-to-cart events must be linked to a recent click from the same session.");
+assert.match(advertisingEventHardening, /pg_advisory_xact_lock[\s\S]*?v_limit := case[\s\S]*?session_event_limit_reached/i, "Public campaign events must be serialized and rate-limited per session.");
+assert.match(advertisingEventHardening, /revoke all on function public\.record_ad_event[\s\S]*?from public/i, "Advertising event RPC must not inherit unrestricted PUBLIC execution.");
 assert.match(checkoutPage, /Payment was returned but could not be verified[\s\S]*?p_event_type: "purchase"[\s\S]*?p_order_id: result\.orderId/i, "Paid ad-attributed purchases must be recorded only after server-side payment verification.");
 assert.match(cartContext, /recordAttributedAddToCart\(product\.id\)/i, "Adding a product after an ad click must record an attributed add-to-cart event.");
 assert.match(cartContext, /timora_last_ad_click[\s\S]*?30 \* 24 \* 60 \* 60 \* 1000[\s\S]*?p_event_type: "add_to_cart"/i, "Ad-to-cart attribution must use a validated, recent campaign click.");
