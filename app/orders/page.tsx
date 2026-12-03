@@ -343,7 +343,17 @@ export default function CustomerOrdersPage() {
           <div className="mt-8 rounded-2xl border border-white/10 bg-[#11110f] p-10 text-center text-sm text-white/55">
             Loading your orders…
           </div>
-        ) : orders.length === 0 && !error ? (
+         ) : orders.length === 0 && error ? (
+          <div className="mt-8 rounded-2xl border border-red-400/20 bg-[#11110f] px-6 py-12 text-center">
+            <AlertCircle className="mx-auto size-8 text-red-300/80" />
+            <h2 className="mt-3 font-medium">Your orders could not be loaded</h2>
+            <p className="mt-1 text-sm text-white/45">Check your connection and try again. Your order history has not been changed.</p>
+            <button type="button" onClick={() => void loadOrders()} disabled={loading} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 px-4 text-xs text-white/75 transition hover:border-[#d4af37]/40 hover:text-[#e4c878] disabled:opacity-50">
+              <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+              Try again
+            </button>
+          </div>
+        ) : orders.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-white/10 bg-[#11110f] px-6 py-14 text-center">
             <Package className="mx-auto size-10 text-[#d4af37]/70" />
             <h2 className="mt-4 text-lg font-medium">No orders yet</h2>
