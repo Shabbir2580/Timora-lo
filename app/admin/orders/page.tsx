@@ -409,14 +409,16 @@ export default function AdminOrdersPage() {
       "Order ID", "Created At", "Customer", "Email", "Phone", "Address",
       "City", "State", "PIN Code", "Order Status", "Payment Status",
       "Payment Method", "Subtotal (paise)", "Shipping (paise)", "Discount (paise)",
-      "Total (paise)", "Coupon", "Tracking Number", "Courier", "Items",
+      "Total (paise)", "Coupon", "Payment Reference", "Payment Verified At", "COD Collected At", "Tracking Number", "Courier", "Shipped At", "Delivered At", "Items",
     ]
     const rows = visibleOrders.map((order) => [
       order.id, order.created_at, order.customer_name, order.customer_email,
       order.customer_phone, order.address, order.city, order.state, order.pincode,
       order.order_status, order.payment_status, order.payment_provider,
       order.subtotal_paise, order.shipping_paise, order.discount_paise,
-      order.total_paise, order.coupon_code, order.tracking_number, order.courier_name,
+      order.total_paise, order.coupon_code, order.payment_reference, order.payment_verified_at,
+      order.cod_collected_at, order.tracking_number, order.courier_name, order.shipped_at,
+      order.delivered_at,
       (order.order_items ?? []).map((item) => `${item.product_name} x${item.quantity}`).join("; "),
     ])
     const csv = [headers, ...rows].map((row) => row.map(cell).join(",")).join("\r\n")
