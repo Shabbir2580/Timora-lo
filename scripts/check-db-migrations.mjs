@@ -98,6 +98,8 @@ assert.match(advertisingViews, /Public may read live campaign rows[\s\S]*?timora
 const campaignDelete = read("supabase/migrations/20261018080000_secure_delete_ad_campaign_rpc.sql");
 const advertisingAdmin = read("app/admin/advertising/page.tsx");
 const cartContext = read("lib/cart-context.tsx");
+const checkoutPage = read("app/checkout/page.tsx");
+assert.match(checkoutPage, /Payment was returned but could not be verified[\s\S]*?p_event_type: "purchase"[\s\S]*?p_order_id: result\.orderId/i, "Paid ad-attributed purchases must be recorded only after server-side payment verification.");
 assert.match(cartContext, /recordAttributedAddToCart\(product\.id\)/i, "Adding a product after an ad click must record an attributed add-to-cart event.");
 assert.match(cartContext, /timora_last_ad_click[\s\S]*?30 \* 24 \* 60 \* 60 \* 1000[\s\S]*?p_event_type: "add_to_cart"/i, "Ad-to-cart attribution must use a validated, recent campaign click.");
 assert.match(cartContext, /Attribution is optional and must never block adding a product to the cart/i, "Advertising analytics failures must never block cart actions.");
