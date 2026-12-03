@@ -14,12 +14,13 @@ type SearchProduct = {
   name: string
   slug: string
   category: string | null
+  description: string | null
   image_url: string | null
   images: string[] | null
 }
 
 const RECENT_SEARCHES_KEY = "timora-recent-searches-v1"
-const popular = ["noise cancelling", "earbuds under 5000", "gaming laptop", "bluetooth speaker"]
+const popular = ["watches", "bags", "perfume", "accessories"]
 
 export function SearchBar({ className, initialQuery = "", luxury = false }: { className?: string; initialQuery?: string; luxury?: boolean }) {
   const [open, setOpen] = useState(false)
@@ -80,7 +81,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
         const term = query.trim()
         const baseQuery = () => supabase
           .from("products")
-          .select("id,name,slug,category,image_url,images")
+          .select("id,name,slug,category,description,image_url,images")
           .eq("is_active", true)
           .order("created_at", { ascending: false })
           .limit(5)
@@ -92,13 +93,19 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
           const escapedTerms = terms.map((word) => word.replace(/[%_\\]/g, "\\$&"))
           const matchesByWord = await Promise.all(escapedTerms.map(async (word) => {
             const pattern = `%${word}%`
-            const [nameResult, categoryResult] = await Promise.all([
-              supabase.from("products").select("id,name,slug,category,image_url,images").eq("is_active", true).ilike("name", pattern).order("created_at", { ascending: false }).limit(100),
-              supabase.from("products").select("id,name,slug,category,image_url,images").eq("is_active", true).ilike("category", pattern).order("created_at", { ascending: false }).limit(100),
+            const [nameResult, categoryResult, descriptionResult] = await Promise.all([
+              supabase.from("products").select("id,name,slug,category,description,image_url,images").eq("is_active", true).ilike("name", pattern).order("created_at", { ascending: false }).limit(100),
+              supabase.from("products").select("id,name,slug,category,description,image_url,images").eq("is_active", true).ilike("category", pattern).order("created_at", { ascending: false }).limit(100),
+              supabase.from("products").select("id,name,slug,category,description,image_url,images").eq("is_active", true).ilike("description", pattern).order("created_at", { ascending: false }).limit(100),
             ])
             if (nameResult.error) throw nameResult.error
             if (categoryResult.error) throw categoryResult.error
-            return new Map([...((nameResult.data ?? []) as SearchProduct[]), ...((categoryResult.data ?? []) as SearchProduct[])].map((product) => [product.id, product]))
+            if (descriptionResult.error) throw descriptionResult.error
+            return new Map([
+              ...((nameResult.data ?? []) as SearchProduct[]),
+              ...((categoryResult.data ?? []) as SearchProduct[]),
+              ...((descriptionResult.data ?? []) as SearchProduct[]),
+            ].map((product) => [product.id, product]))
           }))
           const firstWordMatches = matchesByWord[0] ?? new Map<string, SearchProduct>()
           found = [...firstWordMatches.values()]
