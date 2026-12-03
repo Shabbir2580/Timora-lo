@@ -37,6 +37,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Database migration contract checks
         run: pnpm check:db-migrations
+      # Validate the refund-aware admin dashboard and finance reports as part of every main push.
       - name: TypeScript validation
         run: pnpm exec tsc --noEmit
       # Build with non-secret placeholders: this validates compilation and route
