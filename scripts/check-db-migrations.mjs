@@ -97,6 +97,10 @@ assert.match(advertisingViews, /Public may read live campaign rows[\s\S]*?timora
 
 const campaignDelete = read("supabase/migrations/20261018080000_secure_delete_ad_campaign_rpc.sql");
 const advertisingAdmin = read("app/admin/advertising/page.tsx");
+const cartContext = read("lib/cart-context.tsx");
+assert.match(cartContext, /recordAttributedAddToCart\(product\.id\)/i, "Adding a product after an ad click must record an attributed add-to-cart event.");
+assert.match(cartContext, /timora_last_ad_click[\s\S]*?30 \* 24 \* 60 \* 60 \* 1000[\s\S]*?p_event_type: "add_to_cart"/i, "Ad-to-cart attribution must use a validated, recent campaign click.");
+assert.match(cartContext, /Attribution is optional and must never block adding a product to the cart/i, "Advertising analytics failures must never block cart actions.");
 assert.match(campaignDelete, /create or replace function public\.delete_ad_campaign\(p_campaign_id uuid\)/i, "Campaign deletion must use the guarded database RPC.");
 assert.match(campaignDelete, /security definer\s+set search_path\s*=\s*''/i, "Campaign deletion SECURITY DEFINER function must use an empty search_path.");
 assert.match(campaignDelete, /timora_has_staff_permission\('manage_advertisements'\)/i, "Campaign deletion must require admin or explicit advertising permission.");
