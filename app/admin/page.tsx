@@ -341,6 +341,7 @@ export default function AdminDashboardPage() {
     { title: "Advertising & featured products", desc: "Campaigns, featured products and advertising creatives", href: "/admin/advertising", icon: Activity, adminOnly: false, tag: "Growth Studio", adsOnly: true },
     { title: "Instagram marketing studio", desc: "Plan captions, creative assets and publishing calendar", href: "/admin/marketing", icon: Sparkles, adminOnly: false, marketingOnly: true },
     { title: "Finance reports", desc: "Verified collections and permission-gated expense reports", href: "/admin/finance", icon: Wallet, adminOnly: false, salesOnly: true },
+    { title: "Product purchase costs", desc: "Supplier costs, margin inputs and cost history", href: "/admin/product-costs", icon: Boxes, adminOnly: true },
   ].filter((item) => (role === "admin" || !item.adminOnly) && (!("adsOnly" in item) || !item.adsOnly || role === "admin" || canManageAds) && (!("marketingOnly" in item) || !item.marketingOnly || role === "admin" || canManageMarketing) && (!("salesOnly" in item) || !item.salesOnly || role === "admin" || canViewSalesAnalytics))
 
   return (
