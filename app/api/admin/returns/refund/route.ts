@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       }
     } catch {
       return NextResponse.json({
-        error: "Razorpay did not return a response. No new refund attempt was created in Timora; retry with the same amount to safely reconcile using the same idempotency key.",
+        error: "Razorpay did not return a response. The attempt is saved in Timora; retry with the same amount to safely reconcile using the same idempotency key.",
         retryable: true,
       }, { status: 502 })
     }
