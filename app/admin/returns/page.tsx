@@ -108,8 +108,8 @@ export default function AdminReturnsPage() {
       const { data: result, error: updateError } = await supabase.rpc("admin_update_return_request", {
         p_return_request_id: row.id,
         p_status: status,
-        p_refund_amount_paise: refundAmount === null ? null : Math.round(refundAmount * 100),
-        p_refund_reference: refundReference || null,
+        p_refund_amount_paise: status === "refunded" && refundAmount !== null ? Math.round(refundAmount * 100) : null,
+        p_refund_reference: status === "refunded" ? refundReference || null : null,
         p_staff_note: (notes[row.id] ?? "").trim(),
       })
       if (updateError) throw updateError
