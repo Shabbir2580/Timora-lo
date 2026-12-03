@@ -109,6 +109,7 @@ assert.match(advertisingAdmin, /databaseValidDestination\(normalizedDestination\
 assert.match(advertisingAdmin, /Could not save campaign draft\.\s*\$\{detail\}/i, "Campaign draft save failures must expose actionable Supabase error details.");
 assert.match(advertisingAdmin, /\.from\("ad_campaigns"\)[\s\S]*?\.insert\(\{\s*\.\.\.campaignPayload,\s*status: "draft",\s*created_by: userId\s*\}\)[\s\S]*?\.select\("id"\)[\s\S]*?\.single\(\)/i, "New campaign drafts must be inserted with an explicit draft status and confirmed by the database.");
 assert.match(advertisingAdmin, /\.from\("ad_campaigns"\)[\s\S]*?\.update\(campaignPayload\)[\s\S]*?\.eq\("id", editingCampaignId\)[\s\S]*?\.select\("id"\)[\s\S]*?\.maybeSingle\(\)/i, "Editing a campaign must confirm that a matching row was updated.");
+assert.match(advertisingAdmin, /\.from\("ad_campaigns"\)[\s\S]*?\.update\(updates\)[\s\S]*?\.eq\("id", campaign\.id\)[\s\S]*?\.select\("id"\)[\s\S]*?\.maybeSingle\(\)[\s\S]*?if \(!updatedCampaign\?\.id\)/i, "Campaign status changes must confirm a row was updated before reporting success.");
 
 
 
