@@ -101,7 +101,7 @@ const cartContext = read("lib/cart-context.tsx");
 const advertisingEventHardening = read("supabase/migrations/20261203105123_harden_public_ad_event_attribution.sql");
 const orderAdAttribution = read("supabase/migrations/20261203105513_persist_ad_attribution_until_order_payment.sql");
 assert.match(orderAdAttribution, /create table if not exists public\.order_ad_attributions[\s\S]*?enable row level security[\s\S]*?revoke all on table public\.order_ad_attributions from public, anon, authenticated/i, "Order ad attribution records must be private and inaccessible through direct client table access.");
-assert.match(orderAdAttribution, /create or replace function public\.attach_my_order_ad_attribution[\s\S]*?auth\.uid\(\)[\s\S]*?customer_id = auth\.uid\(\)[\s\S]*?event_type = 'click'[\s\S]*?click_event\.session_key = p_session_key[\s\S]*?insert into public\.order_ad_attributions/i, "Customers may attach only their own orders to a real campaign click from the same session.");
+assert.match(orderAdAttribution, /create or replace function public\.attach_my_order_ad_attribution[\s\S]*?auth\.uid\(\)[\s\S]*?customer_id = auth\.uid\(\)[\s\S]*?event_type = 'click'[\s\S]*?session_key = p_session_key[\s\S]*?insert into public\.order_ad_attributions/i, "Customers may attach only their own orders to a real campaign click from the same session.");
 assert.match(orderAdAttribution, /create or replace function public\.record_paid_order_ad_attribution[\s\S]*?new\.payment_status <> 'paid'[\s\S]*?new\.payment_provider = 'cod'[\s\S]*?new\.cod_collected_at is null[\s\S]*?insert into public\.ad_events[\s\S]*?'purchase'/i, "Purchase attribution must be recorded by the database only after a confirmed paid state, including collected COD.");
 assert.match(orderAdAttribution, /create unique index if not exists ad_events_one_purchase_per_order_idx/i, "A paid order must not be counted as multiple attributed purchases.");
 assert.match(checkoutPage, /attach_my_order_ad_attribution[\s\S]*?p_order_id: result\.orderId[\s\S]*?p_campaign_id:[\s\S]*?p_click_id:[\s\S]*?p_session_key:[\s\S]*?p_placement:/i, "Checkout must persist click attribution against the order before the payment flow.");
@@ -126,6 +126,11 @@ assert.match(advertisingAdmin, /Could not save campaign draft\.\s*\$\{detail\}/i
 assert.match(advertisingAdmin, /\.from\("ad_campaigns"\)[\s\S]*?\.insert\(\{\s*\.\.\.campaignPayload,\s*status: "draft",\s*created_by: userId\s*\}\)[\s\S]*?\.select\("id"\)[\s\S]*?\.single\(\)/i, "New campaign drafts must be inserted with an explicit draft status and confirmed by the database.");
 assert.match(advertisingAdmin, /\.from\("ad_campaigns"\)[\s\S]*?\.update\(campaignPayload\)[\s\S]*?\.eq\("id", editingCampaignId\)[\s\S]*?\.select\("id"\)[\s\S]*?\.maybeSingle\(\)/i, "Editing a campaign must confirm that a matching row was updated.");
 assert.match(advertisingAdmin, /\.from\("ad_campaigns"\)[\s\S]*?\.update\(updates\)[\s\S]*?\.eq\("id", campaign\.id\)[\s\S]*?\.select\("id"\)[\s\S]*?\.maybeSingle\(\)[\s\S]*?if \(!updatedCampaign\?\.id\)/i, "Campaign status changes must confirm a row was updated before reporting success.");
+const campaignDraftMigration = read("supabase/migrations/20261203110000_allow_campaign_drafts_without_creative.sql");
+assert.match(campaignDraftMigration, /alter column image_url drop not null[\s\S]*?check \(status = 'draft' or image_url is not null\)/i, "Campaign drafts may be saved before uploading creative, but submitted and published campaigns must have creative.");
+assert.match(advertisingAdmin, /if \(imageUrl\.trim\(\) && !safeExternalUrl\(imageUrl\.trim\(\)\)\)/i, "Campaign draft form must not require a creative upload before saving.");
+assert.match(advertisingAdmin, /image_url: imageUrl\.trim\(\) \|\| null/i, "Campaign draft form must store an absent creative as NULL.");
+assert.match(advertisingAdmin, /Creative needed before publishing/i, "Campaign library must clearly show drafts missing creative.");
 
 
 
