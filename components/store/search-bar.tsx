@@ -51,7 +51,9 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
         const counts = new Map<string, number>()
         for (const row of data ?? []) {
           const category = typeof row.category === "string" ? row.category.trim() : ""
-          if (category) counts.set(category, (counts.get(category) ?? 0) + 1)
+          if (category && category.toLowerCase() !== "other") {
+            counts.set(category, (counts.get(category) ?? 0) + 1)
+          }
         }
         const categories = [...counts.entries()]
           .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
