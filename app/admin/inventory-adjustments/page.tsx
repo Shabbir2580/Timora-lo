@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, RefreshCw, RotateCcw, ShieldAlert, Trash2 } from "lucide-react"
+import { ArrowLeft, RefreshCw, RotateCcw, ShieldAlert } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
 type Batch = {
