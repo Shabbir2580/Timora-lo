@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowLeft, ArrowUpRight, Camera, Clock3, MessageCircle, Phone, ShieldCheck, Sparkles } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, Camera, Clock3, MessageCircle, MessageSquare, Phone, ShieldCheck, Sparkles } from "lucide-react"
 
 const contactOptions = [
   {
@@ -60,7 +60,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
         <section className="mt-10">
           <div className="mb-5 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
             <div><p className="text-[10px] uppercase tracking-[0.28em] text-[#c9a96e]">Reach us directly</p><h2 className="mt-2 text-2xl font-semibold sm:text-3xl">How can we help?</h2></div>
-            <p className="max-w-md text-sm leading-6 text-white/45">For order-related questions, include your order number so we can help you more efficiently.</p>
+            <p className="max-w-md text-sm leading-6 text-white/45">For order-related questions, include your order number so we can help you more efficiently.</p><Link href="/support" className="inline-flex min-h-10 items-center gap-2 self-start rounded-full border border-[#c9a96e]/35 px-4 text-xs font-semibold text-[#e5cb91] transition hover:bg-[#c9a96e]/10"><MessageSquare size={14}/> Create or track a support request</Link>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
             {contactOptions.map(({ title, detail, description, href: originalHref, action, icon: Icon, external }, index) => {
