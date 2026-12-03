@@ -25,7 +25,7 @@ function formatDate(value: string) {
 
 function safeNotificationHref(value: string) {
   // Notifications are database content, so never let a bad/stale row turn this into an external redirect.
-  return value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") && !/[\\u0000-\\u001f]/.test(value)
+  return value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") && !/[\u0000-\u001f]/.test(value)
     ? value
     : "/account"
 }
