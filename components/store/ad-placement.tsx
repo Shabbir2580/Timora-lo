@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { ArrowUpRight, Sparkles } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
@@ -41,9 +42,11 @@ async function recordCampaignEvent(campaign: PublicCampaign, eventType: "impress
       p_click_id: eventType === "click" ? eventKey : null,
       p_session_key: sessionKey,
     })
-    if (error) return
+    if (error) return false
+    return true
   } catch {
     // Analytics failure must never block navigation or shopping.
+    return false
   }
 }
 
@@ -70,6 +73,7 @@ function isInternalPath(value: string) {
 }
 
 export function AdPlacement({ placement, className = "" }: Props) {
+  const router = useRouter()
   const [campaign, setCampaign] = useState<PublicCampaign | null>(null)
   const placementRef = useRef<HTMLElement | null>(null)
   const impressionRecorded = useRef<string | null>(null)
@@ -130,6 +134,27 @@ export function AdPlacement({ placement, className = "" }: Props) {
   const destination = campaign.destination_url
   const external = !isInternalPath(destination)
 
+  const handleInternalClick = async (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    await recordCampaignEvent(campaign, "click")
+    router.push(destination)
+  }
+
+  const handleExternalClick = async (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    // Open synchronously to avoid popup blockers, then navigate the new tab after
+    // the click event has had a chance to reach Supabase.
+    const popup = window.open("about:blank", "_blank")
+    await recordCampaignEvent(campaign, "click")
+    if (popup) {
+      popup.location.href = destination
+    } else {
+      window.location.assign(destination)
+    }
+  }
+
   return (
     <section ref={placementRef} aria-label={label} className={`mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12 ${className}`}>
       <div className="group relative isolate overflow-hidden rounded-2xl border border-[#c9a96e]/25 bg-[#10100e]">
@@ -148,9 +173,9 @@ export function AdPlacement({ placement, className = "" }: Props) {
           </div>
           <div className="flex items-end sm:items-center sm:justify-end">
             {external ? (
-              <a href={destination} onClick={() => void recordCampaignEvent(campaign, "click")} target="_blank" rel="noopener noreferrer sponsored" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#d4af37] px-5 text-xs font-semibold text-[#17140b] transition hover:bg-[#e4c878]">Explore promotion <ArrowUpRight size={15} /></a>
+              <a href={destination} onClick={handleExternalClick} target="_blank" rel="noopener noreferrer sponsored" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#d4af37] px-5 text-xs font-semibold text-[#17140b] transition hover:bg-[#e4c878]">Explore promotion <ArrowUpRight size={15} /></a>
             ) : (
-              <Link href={destination} onClick={() => void recordCampaignEvent(campaign, "click")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#d4af37] px-5 text-xs font-semibold text-[#17140b] transition hover:bg-[#e4c878]">Explore promotion <ArrowUpRight size={15} /></Link>
+              <Link href={destination} onClick={handleInternalClick} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#d4af37] px-5 text-xs font-semibold text-[#17140b] transition hover:bg-[#e4c878]">Explore promotion <ArrowUpRight size={15} /></Link>
             )}
           </div>
         </div>
