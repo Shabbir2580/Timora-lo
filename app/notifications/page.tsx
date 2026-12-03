@@ -23,6 +23,13 @@ function formatDate(value: string) {
   })
 }
 
+function safeNotificationHref(value: string) {
+  // Notifications are database content, so never let a bad/stale row turn this into an external redirect.
+  return value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") && !/[\\u0000-\\u001f]/.test(value)
+    ? value
+    : "/account"
+}
+
 function NotificationIcon({ type }: { type: string }) {
   if (type === "payment_confirmed") return <CreditCard className="size-5"/>
   if (type === "order_shipped" || type === "tracking_updated") return <Truck className="size-5"/>
@@ -136,7 +143,7 @@ export default function NotificationsPage() {
                     <p className="mt-1 text-sm leading-6 text-white/55">{item.message}</p>
                     <p className="mt-2 text-[11px] text-white/35">{formatDate(item.created_at)}</p>
                     <div className="mt-3 flex flex-wrap items-center gap-4">
-                      <Link href={item.href} onClick={() => { if (!item.read_at) void markRead(item.id) }} className="inline-flex min-h-9 items-center text-xs font-semibold text-[#e3ca96] hover:text-white">View details <span aria-hidden="true" className="ml-1">→</span></Link>
+                      <Link href={safeNotificationHref(item.href)} onClick={() => { if (!item.read_at) void markRead(item.id) }} className="inline-flex min-h-9 items-center text-xs font-semibold text-[#e3ca96] hover:text-white">View details <span aria-hidden="true" className="ml-1">→</span></Link>
                       {!item.read_at && <button type="button" onClick={() => void markRead(item.id)} className="min-h-9 text-xs text-white/45 hover:text-white">Mark as read</button>}
                     </div>
                   </div>
