@@ -324,7 +324,7 @@ export default function AdminDashboardPage() {
         <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-200" />
         <div>
           <p className="text-sm font-semibold text-amber-100">Payment records need reconciliation</p>
-          <p className="mt-1 text-xs leading-5 text-amber-100/65">{metrics.paymentAuditCount} paid order(s), totaling {money(metrics.paymentAuditPaise)}, have no collection timestamp. They are included in lifetime paid sales but excluded from date-based collections.</p>
+          <p className="mt-1 text-xs leading-5 text-amber-100/65">{metrics.paymentAuditCount} paid order(s), totaling {money(metrics.paymentAuditPaise)}, have no collection timestamp. They are included in gross paid totals but excluded from date-based collections until reconciled.</p>
         </div>
       </div>
       <Link href="/admin/orders" className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full border border-amber-200/25 px-4 text-xs font-semibold text-amber-100 hover:bg-amber-200/10">Review orders <ArrowRight className="ml-2 size-3.5" /></Link>
