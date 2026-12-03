@@ -286,14 +286,14 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
 
           {!query && (
             <div className="flex flex-wrap gap-2 border-t border-border p-3">
-              {categories.slice(0, 5).map((category) => (
+              {popular.slice(0, 5).map((term) => (
                 <Link
-                  key={category.slug}
-                  href={`/products?category=${encodeURIComponent(category.slug)}`}
+                  key={term}
+                  href={`/products?category=${encodeURIComponent(term.toLowerCase().replace(/[^a-z0-9]+/g, "-"))}`}
                   onMouseDown={() => setOpen(false)}
                   className={cn("rounded-full border px-3 py-1.5 text-xs font-medium transition-colors", luxury ? "border-[#d4af37]/25 bg-white/[0.02] text-white/75 hover:border-[#d4af37]/60 hover:bg-[#d4af37]/10 hover:text-[#f5d76e]" : "border-border hover:bg-accent")}
                 >
-                  {category.name}
+                  {term.replace(/\b\w/g, (letter) => letter.toUpperCase())}
                 </Link>
               ))}
             </div>
