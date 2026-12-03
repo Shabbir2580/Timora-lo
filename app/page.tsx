@@ -37,7 +37,7 @@ const categories = [
   { name: "Electronics", detail: "Useful everyday technology", icon: Zap, href: "/products?category=electronics" },
   { name: "Perfume", detail: "Fragrance, made personal", icon: Droplets, href: "/products?category=perfume" },
   { name: "Accessories", detail: "The finishing touch", icon: Sparkles, href: "/products?category=accessories" },
-  { name: "New arrivals", detail: "Freshly discovered", icon: Headphones, href: "/products?sort=newest" },
+  { name: "New arrivals", detail: "Freshly discovered", icon: ArrowUpRight, href: "/products?sort=newest" },
 ]
 
 type FeaturedProduct = {
