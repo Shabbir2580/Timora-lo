@@ -60,7 +60,7 @@ export default function AdminDashboardPage() {
   const [metrics, setMetrics] = useState({
     orders: 0, pending: 0, products: 0, activeProducts: 0, lowStockCount: 0,
     customers: 0, reviews: 0, coupons: 0, employees: 0, revenue: 0,
-    monthlyRevenue: 0, previousMonthRevenue: 0, paidOrders: 0, monthlyOrders: 0,
+    monthlyRevenue: 0, previousMonthRevenue: 0, lifetimeRefundPaise: 0, monthlyRefundPaise: 0, paidOrders: 0, monthlyOrders: 0,
     paymentAuditCount: 0, paymentAuditPaise: 0,
   })
   const [salesTrend, setSalesTrend] = useState<{ label: string; revenue: number }[]>([])
@@ -143,6 +143,19 @@ export default function AdminDashboardPage() {
           paidRows.push(...((paidPage ?? []) as typeof paidRows))
           if (!paidPage || paidPage.length < 500) break
         }
+        const refundRows: { refund_amount_paise: number | null; refunded_at: string | null }[] = []
+        for (let offset = 0; ; offset += 500) {
+          const { data: refundPage, error: refundPageError } = await supabase
+            .from("return_requests")
+            .select("refund_amount_paise,refunded_at")
+            .eq("status", "refunded")
+            .order("id", { ascending: true })
+            .range(offset, offset + 499)
+          if (refundPageError) throw refundPageError
+          refundRows.push(...((refundPage ?? []) as typeof refundRows))
+          if (!refundPage || refundPage.length < 500) break
+        }
+
         if (currentRole === "admin") {
           const [couponCount, staffRows] = await Promise.all([
             supabase.from("coupons").select("id", { count: "exact", head: true }),
@@ -158,9 +171,19 @@ export default function AdminDashboardPage() {
         const previousMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
         const paid = (paidRows ?? []).filter((row) => row.order_status !== "cancelled")
         const collectedAt = (row: { payment_provider: string | null; payment_verified_at: string | null; cod_collected_at: string | null }) => row.payment_provider === "cod" ? row.cod_collected_at : row.payment_verified_at
-        paidRevenue = paid.reduce((sum, row) => sum + Number(row.total_paise || 0), 0)
-        monthlyRevenue = paid.reduce((sum, row) => { const stamp = collectedAt(row); return stamp && new Date(stamp) >= monthStart && new Date(stamp) <= now ? sum + Number(row.total_paise || 0) : sum }, 0)
-        previousMonthRevenue = paid.reduce((sum, row) => { const stamp = collectedAt(row); return stamp && new Date(stamp) >= previousMonthStart && new Date(stamp) < monthStart ? sum + Number(row.total_paise || 0) : sum }, 0)
+        const confirmedRefunds = refundRows.filter((row) => row.refunded_at)
+        const refundedLifetime = confirmedRefunds.reduce((sum, row) => sum + Number(row.refund_amount_paise || 0), 0)
+        const refundedThisMonth = confirmedRefunds.reduce((sum, row) => {
+          const date = new Date(row.refunded_at as string)
+          return date >= monthStart && date <= now ? sum + Number(row.refund_amount_paise || 0) : sum
+        }, 0)
+        const refundedPreviousMonth = confirmedRefunds.reduce((sum, row) => {
+          const date = new Date(row.refunded_at as string)
+          return date >= previousMonthStart && date < monthStart ? sum + Number(row.refund_amount_paise || 0) : sum
+        }, 0)
+        paidRevenue = paid.reduce((sum, row) => sum + Number(row.total_paise || 0), 0) - refundedLifetime
+        monthlyRevenue = paid.reduce((sum, row) => { const stamp = collectedAt(row); return stamp && new Date(stamp) >= monthStart && new Date(stamp) <= now ? sum + Number(row.total_paise || 0) : sum }, 0) - refundedThisMonth
+        previousMonthRevenue = paid.reduce((sum, row) => { const stamp = collectedAt(row); return stamp && new Date(stamp) >= previousMonthStart && new Date(stamp) < monthStart ? sum + Number(row.total_paise || 0) : sum }, 0) - refundedPreviousMonth
         paidOrders = paid.length
         const missingCollectionStamp = paid.filter((row) => !collectedAt(row))
         paymentAuditCount = missingCollectionStamp.length
@@ -169,7 +192,9 @@ export default function AdminDashboardPage() {
         setSalesTrend(Array.from({ length: 6 }, (_, index) => {
           const month = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1)
           const nextMonth = new Date(month.getFullYear(), month.getMonth() + 1, 1)
-          const revenue = paid.reduce((sum, row) => { const stamp = collectedAt(row); const date = stamp ? new Date(stamp) : null; return date && date >= month && date < nextMonth ? sum + Number(row.total_paise || 0) : sum }, 0)
+          const grossCollections = paid.reduce((sum, row) => { const stamp = collectedAt(row); const date = stamp ? new Date(stamp) : null; return date && date >= month && date < nextMonth ? sum + Number(row.total_paise || 0) : sum }, 0)
+          const refunds = confirmedRefunds.reduce((sum, row) => { const date = row.refunded_at ? new Date(row.refunded_at) : null; return date && date >= month && date < nextMonth ? sum + Number(row.refund_amount_paise || 0) : sum }, 0)
+          const revenue = grossCollections - refunds
           return { label: month.toLocaleDateString("en-IN", { month: "short" }), revenue }
         }))
       }
@@ -282,8 +307,8 @@ export default function AdminDashboardPage() {
   const metricCards = [
     { label: "Total orders", value: metrics.orders.toLocaleString("en-IN"), hint: `${metrics.pending} awaiting payment`, icon: ShoppingBag, color: "text-sky-300", tint: "bg-sky-300/10" },
     ...((role === "admin" || canViewSalesAnalytics) ? [
-      { label: "Monthly collections", value: money(metrics.monthlyRevenue), hint: `${metrics.monthlyOrders} payments collected this month`, icon: Wallet, color: "text-emerald-300", tint: "bg-emerald-300/10" },
-      { label: "Lifetime paid sales", value: money(metrics.revenue), hint: `${metrics.paidOrders} paid orders · cancelled orders excluded`, icon: Activity, color: "text-sky-300", tint: "bg-sky-300/10" },
+      { label: "Monthly net collections", value: money(metrics.monthlyRevenue), hint: `${metrics.monthlyOrders} payments collected · ${money(metrics.monthlyRefundPaise)} refunded`, icon: Wallet, color: "text-emerald-300", tint: "bg-emerald-300/10" },
+      { label: "Lifetime net collections", value: money(metrics.revenue), hint: `${metrics.paidOrders} paid orders · ${money(metrics.lifetimeRefundPaise)} refunded`, icon: Activity, color: "text-sky-300", tint: "bg-sky-300/10" },
     ] : []),
     { label: "Live products", value: metrics.activeProducts.toLocaleString("en-IN"), hint: `${metrics.products} products in catalogue`, icon: Package, color: "text-[#d9b65d]", tint: "bg-[#d9b65d]/10" },
     { label: "Customer reviews", value: metrics.reviews.toLocaleString("en-IN"), hint: "All submitted reviews", icon: Star, color: "text-violet-300", tint: "bg-violet-300/10" },
