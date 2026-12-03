@@ -85,19 +85,28 @@ export default function AdminTasksPage() {
     setStaffError("")
     try {
       const supabase = createClient()
-      const taskRequest = supabase.from("employee_tasks").select("*").order("created_at", { ascending: false })
       const staffRequest = currentRole === "admin"
         ? supabase.rpc("list_employee_task_members")
         : Promise.resolve({ data: null, error: null })
-      const [taskResult, staffResult] = await Promise.all([taskRequest, staffRequest])
+      const [staffResult, loadedTasks] = await Promise.all([
+        staffRequest,
+        (async () => {
+          const allTasks: Task[] = []
+          for (let offset = 0; ; offset += 500) {
+            const { data, error } = await supabase.from("employee_tasks").select("*")
+              .order("created_at", { ascending: false })
+              .order("id", { ascending: true })
+              .range(offset, offset + 499)
+            if (error) throw error
+            const page = (data ?? []) as Task[]
+            allTasks.push(...page)
+            if (page.length < 500) break
+          }
+          return allTasks
+        })(),
+      ])
 
-      if (taskResult.error) {
-        setTasks([])
-        setTaskError(`Could not load tasks: ${taskResult.error.message}. Confirm the employee-task migrations are applied in Supabase.`)
-      } else {
-        const loadedTasks = (taskResult.data ?? []) as Task[]
-        setTasks(currentRole === "admin" ? loadedTasks : loadedTasks.filter((task) => task.assigned_to === currentUserId))
-      }
+      setTasks(currentRole === "admin" ? loadedTasks : loadedTasks.filter((task) => task.assigned_to === currentUserId))
 
       if (currentRole === "admin") {
         if (staffResult.error) {
