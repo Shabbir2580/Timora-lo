@@ -139,6 +139,7 @@ declare
   v_note text := left(btrim(coalesce(p_staff_note, '')), 1500);
   v_refund_reference text := nullif(left(btrim(coalesce(p_refund_reference, '')), 160), '');
   v_new_amount bigint;
+  v_old_note text := '';
 begin
   if v_actor is null or not exists (
     select 1 from public.staff_roles sr
@@ -168,6 +169,9 @@ begin
   end if;
 
   v_new_amount := coalesce(p_refund_amount_paise, v_return.refund_amount_paise);
+  select coalesce(staff_note, '') into v_old_note
+    from public.return_request_staff_notes
+   where return_request_id = p_return_request_id;
 
   update public.return_requests
      set status = p_status,
@@ -183,10 +187,7 @@ begin
   if p_status is distinct from v_return.status
      or v_new_amount is distinct from v_return.refund_amount_paise
      or v_refund_reference is not null
-     or v_note is distinct from coalesce((
-       select staff_note from public.return_request_staff_notes
-       where return_request_id = p_return_request_id
-     ), '') then
+     or v_note is distinct from v_old_note then
     insert into public.staff_audit_log(actor_id, action, entity_type, entity_id, details)
     values (
       v_actor,
