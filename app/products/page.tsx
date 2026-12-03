@@ -151,7 +151,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   for (const product of databaseProducts) {
     const key = product.categorySlug.toLowerCase()
     const current = categoryCounts.get(key)
-    categoryCounts.set(key, { name: current?.name ?? product.category, count: (current?.count ?? 0) + 1 })
+    categoryCounts.set(key, { name: current?.name ?? (product.category.toLowerCase() === "other" ? "More to explore" : product.category), count: (current?.count ?? 0) + 1 })
   }
   const liveCategories = [...categoryCounts.entries()]
     .map(([slug, value]) => ({ slug, name: value.name, productCount: value.count }))
