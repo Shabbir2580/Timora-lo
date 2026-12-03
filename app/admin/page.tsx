@@ -343,6 +343,7 @@ export default function AdminDashboardPage() {
     { title: "Finance reports", desc: "Verified collections and permission-gated expense reports", href: "/admin/finance", icon: Wallet, adminOnly: false, salesOnly: true },
     { title: "Product purchase costs", desc: "Supplier costs, margin inputs and cost history", href: "/admin/product-costs", icon: Boxes, adminOnly: true },
     { title: "Supplier receipts", desc: "Receive supplier stock, landed costs and FIFO batches", href: "/admin/purchases", icon: Package, adminOnly: true },
+    { title: "Supplier returns & write-offs", desc: "Return batches to suppliers and record damaged or expired stock", href: "/admin/inventory-adjustments", icon: Package, adminOnly: true },
   ].filter((item) => (role === "admin" || !item.adminOnly) && (!("adsOnly" in item) || !item.adsOnly || role === "admin" || canManageAds) && (!("marketingOnly" in item) || !item.marketingOnly || role === "admin" || canManageMarketing) && (!("salesOnly" in item) || !item.salesOnly || role === "admin" || canViewSalesAnalytics))
 
   return (
