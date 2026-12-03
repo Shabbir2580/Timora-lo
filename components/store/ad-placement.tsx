@@ -88,7 +88,7 @@ export function AdPlacement({ placement, className = "" }: Props) {
           // Pick a predictable winner when several eligible campaigns share a slot:
           // latest scheduled start first, then most recently created.
           .order("starts_at", { ascending: false, nullsFirst: false })
-          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
           .limit(1)
         if (error) throw error
         if (!active) return
