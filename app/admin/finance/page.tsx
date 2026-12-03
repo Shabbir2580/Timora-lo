@@ -25,7 +25,7 @@ type Expense = {
   reference_code: string | null
   created_at: string
 }
-type OrderItemCostRow = { order_id: string; quantity: number; unit_cost_paise: number | null }
+type OrderItemCostRow = { order_id: string; quantity: number; costed_quantity: number; unit_cost_paise: number | null }
 type ReturnFinanceRow = {
   id: string
   order_id: string
@@ -137,7 +137,7 @@ export default function FinanceReportsPage() {
         for (let offset = 0; ; offset += pageSize) {
           const { data, error: itemError } = await supabase
             .from("order_item_cost_snapshots")
-            .select("order_id,quantity,unit_cost_paise")
+            .select("order_id,quantity,costed_quantity,unit_cost_paise")
             .order("order_id", { ascending: true })
             .order("id", { ascending: true })
             .range(offset, offset + pageSize - 1)
@@ -215,10 +215,10 @@ export default function FinanceReportsPage() {
   const collectedPaise = eligibleOrders.reduce((sum, order) => sum + Number(order.total_paise || 0), 0)
   const eligibleOrderIds = new Set(eligibleOrders.map(order => order.id))
   const eligibleCostItems = costSnapshots.filter(item => eligibleOrderIds.has(item.order_id))
-  const costedItems = eligibleCostItems.filter(item => item.unit_cost_paise != null)
-  const costOfGoodsPaise = costedItems.reduce((sum, item) => sum + Number(item.unit_cost_paise || 0) * Number(item.quantity || 0), 0)
-  const costedUnits = costedItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
-  const uncostedUnits = eligibleCostItems.filter(item => item.unit_cost_paise == null).reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+  const costedItems = eligibleCostItems.filter(item => item.unit_cost_paise != null && Number(item.costed_quantity || 0) > 0)
+  const costOfGoodsPaise = costedItems.reduce((sum, item) => sum + Number(item.unit_cost_paise || 0) * Number(item.costed_quantity || 0), 0)
+  const costedUnits = costedItems.reduce((sum, item) => sum + Number(item.costed_quantity || 0), 0)
+  const uncostedUnits = eligibleCostItems.reduce((sum, item) => sum + Math.max(0, Number(item.quantity || 0) - Number(item.costed_quantity || 0)), 0)
   const eligibleExpenses = expenses.filter((expense) => expense.incurred_on >= fromDate && expense.incurred_on <= toDate)
   const expensePaise = eligibleExpenses.reduce((sum, expense) => sum + Number(expense.amount_paise || 0), 0)
   const processedRefunds = returnRows.filter((row) => row.status === "refunded" && row.refunded_at && localDate(new Date(row.refunded_at)) >= fromDate && localDate(new Date(row.refunded_at)) <= toDate)
