@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 
 export const runtime = "nodejs"
 
@@ -39,7 +40,10 @@ export async function POST(request: Request) {
 
     const keyId = process.env.RAZORPAY_KEY_ID
     const keySecret = process.env.RAZORPAY_KEY_SECRET
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY
     if (!keyId || !keySecret) return NextResponse.json({ error: "Razorpay refund credentials are not configured on the server." }, { status: 503 })
+    if (!supabaseUrl || !serviceKey) return NextResponse.json({ error: "Secure server-side refund reconciliation is not configured." }, { status: 503 })
 
     // Persist the idempotency key before calling Razorpay. If the network times out,
     // the admin can retry the same amount and the gateway receives the same key.
@@ -101,11 +105,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Razorpay returned an unexpected refund response. Reconcile this attempt in the Razorpay dashboard before retrying." }, { status: 502 })
     }
 
-    const { data: completed, error: completeError } = await supabase.rpc("complete_razorpay_return_refund", {
+    const adminSupabase = createSupabaseAdminClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    })
+    const { data: completed, error: completeError } = await adminSupabase.rpc("complete_razorpay_return_refund", {
       p_return_request_id: returnRequestId,
       p_refund_id: gateway.id,
       p_amount_paise: amountPaise,
       p_gateway_status: gateway.status,
+      p_actor_id: user.id,
     })
     if (completeError || !(completed as { success?: boolean } | null)?.success) {
       console.error("Could not reconcile Razorpay refund in Timora:", completeError?.message)
