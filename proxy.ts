@@ -50,8 +50,9 @@ export const config = {
     /*
      * Run on application routes so server-rendered pages and route handlers
      * receive refreshed Supabase cookies. Skip Next.js internals and static
-     * image assets to avoid unnecessary auth work.
+     * image assets and the externally authenticated Razorpay webhook to avoid
+     * unnecessary Supabase session work on provider-to-server callbacks.
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!api/razorpay/webhook(?:/|$)|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 }
