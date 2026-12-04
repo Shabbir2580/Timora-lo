@@ -220,7 +220,7 @@ export default function AdminDashboardPage() {
         const todayStart = new Date(`${todayKey}T00:00:00`)
         const tomorrow = new Date(todayStart)
         tomorrow.setDate(tomorrow.getDate() + 1)
-        const { data: taskRows, error: taskError } = await supabase.from("employee_tasks").select("id,title,description,status,priority,due_date,created_at,submitted_at,review_note").or(`status.neq.done,due_date.eq.${todayKey},and(created_at.gte.${todayStart.toISOString()},created_at.lt.${tomorrow.toISOString()})`).order("created_at", { ascending: false })
+        const { data: taskRows, error: taskError } = await supabase.from("employee_tasks").select("id,title,description,status,priority,due_date,created_at,submitted_at,review_note").eq("assigned_to", currentUser.id).or(`status.neq.done,due_date.eq.${todayKey},and(created_at.gte.${todayStart.toISOString()},created_at.lt.${tomorrow.toISOString()})`).order("due_date", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }).limit(50)
         if (taskError) {
           console.error("Could not load employee tasks:", taskError)
           setMyTasks([])
