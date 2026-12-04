@@ -69,13 +69,20 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
       return
     }
 
+    const win = window.open("", "_blank", "width=900,height=900")
+    if (!win) {
+      window.alert("Please allow pop-ups for Timora to open your printable invoice.")
+      return
+    }
+    win.document.write("<!doctype html><title>Preparing Timora invoice</title><p>Preparing your invoice...</p>")
+
     const { data: storeProfile } = await createClient()
       .from("store_profile_settings")
       .select("business_name,business_address,gstin,support_email,support_phone,return_policy,invoice_prefix")
       .eq("id", 1)
       .maybeSingle()
     const businessName = storeProfile?.business_name || "Timora"
-    const invoicePrefix = storeProfile?.invoice_prefix || "TM"
+    const invoicePrefix = (storeProfile?.invoice_prefix || "TM").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 12) || "TM"
     const sellerDetails = [
       storeProfile?.business_address ? safe(storeProfile.business_address) : "",
       storeProfile?.gstin ? `GSTIN: ${safe(storeProfile.gstin)}` : "",
@@ -203,11 +210,6 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
         <footer><div><div class="thanks">Thank you for choosing Timora.</div><div>We appreciate your trust in us.</div></div><div class="footer-right">${safe(businessName).toUpperCase()} · Timeless style. Modern shopping.<br>Generated on ${safe(dateTime(new Date().toISOString()))}</div></footer>
       </main><script>window.onload=()=>{window.focus();window.print()}</script></body></html>`
 
-    const win = window.open("", "_blank", "width=900,height=900")
-    if (!win) {
-      window.alert("Please allow pop-ups for Timora to open your printable invoice.")
-      return
-    }
     win.document.open()
     win.document.write(html)
     win.document.close()
