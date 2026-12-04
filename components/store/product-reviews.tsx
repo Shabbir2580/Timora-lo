@@ -133,7 +133,34 @@ export function ProductReviews({ productId, productName }: { productId: string; 
           if (attachError) throw attachError
         } catch (photoError) {
           console.error("Review was submitted but photo upload failed:", photoError)
-          photoWarning = " Your review was submitted, but the photos could not be attached."
+          // The attachment request may have reached Postgres even if the client
+          // lost its response. Check the saved review before deleting anything.
+          let safeToCleanUp = false
+          if (paths.length) {
+            const { data: attachedReview, error: checkError } = await supabase
+              .from("product_reviews")
+              .select("id")
+              .eq("product_id", productId)
+              .eq("customer_id", userId)
+              .eq("status", "pending")
+              .contains("image_urls", paths)
+              .maybeSingle()
+            if (!checkError) safeToCleanUp = !attachedReview
+            else console.error("Could not verify review photo attachment; leaving uploaded files untouched:", checkError)
+          }
+          if (safeToCleanUp) {
+            const { error: cleanupError } = await supabase.storage.from("product-review-photos").remove(paths)
+            if (cleanupError) {
+              console.error("Could not clean up unattached review photos:", cleanupError)
+              photoWarning = " Your review was submitted, but the photos could not be attached and some temporary files may remain."
+            } else {
+              photoWarning = " Your review was submitted, but the photos could not be attached. Unused uploads were cleaned up."
+            }
+          } else if (paths.length) {
+            photoWarning = " Your review was submitted, but photo attachment could not be confirmed. The uploaded files were left untouched to avoid breaking a saved review."
+          } else {
+            photoWarning = " Your review was submitted, but the photos could not be uploaded."
+          }
         }
       }
       setSubmitted(true)
