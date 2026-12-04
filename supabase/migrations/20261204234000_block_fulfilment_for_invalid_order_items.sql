@@ -67,6 +67,15 @@ begin
     raise exception 'This order cannot be updated';
   end if;
 
+  -- Enforce payment eligibility at the database boundary as well as in the UI.
+  if v_order.payment_provider = 'cod' then
+    if v_order.cod_approved_at is null then
+      raise exception 'COD order must be approved before fulfilment';
+    end if;
+  elsif v_order.payment_status <> 'paid' then
+    raise exception 'Payment must be verified before fulfilment';
+  end if;
+
   -- Validate the immutable purchase snapshot before any fulfilment transition.
   select
     count(*),
