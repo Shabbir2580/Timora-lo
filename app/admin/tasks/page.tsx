@@ -99,9 +99,12 @@ export default function AdminTasksPage() {
           const allTasks: Task[] = []
           const today = localDateKey()
           const todayStart = new Date(`${today}T00:00:00`).toISOString()
+          const tomorrow = new Date(`${today}T00:00:00`)
+          tomorrow.setDate(tomorrow.getDate() + 1)
+          const tomorrowStart = tomorrow.toISOString()
           for (let offset = 0; ; offset += 500) {
             const { data, error } = await supabase.from("employee_tasks").select("*")
-              .or(`status.neq.done,due_date.eq.${today},created_at.gte.${todayStart}`)
+              .or(`status.neq.done,due_date.eq.${today},and(created_at.gte.${todayStart},created_at.lt.${tomorrowStart})`)
               .order("created_at", { ascending: false })
               .order("id", { ascending: true })
               .range(offset, offset + 499)
