@@ -1,4 +1,3 @@
-
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
@@ -8,6 +7,8 @@ export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 
+  // Allow public pages to render during local setup or when Supabase
+  // environment variables have not yet been configured.
   if (!url || !key) {
     return response
   }
@@ -17,23 +18,28 @@ export async function proxy(request: NextRequest) {
       getAll() {
         return request.cookies.getAll()
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet, headers) {
+        // Update the request cookies so Server Components in this request
+        // see the refreshed session.
         cookiesToSet.forEach(({ name, value }) => {
           request.cookies.set(name, value)
         })
 
         response = NextResponse.next({ request })
 
+        // Persist refreshed cookies and Supabase's cache-protection headers
+        // on the response sent back to the browser/CDN.
         cookiesToSet.forEach(({ name, value, options }) => {
           response.cookies.set(name, value, options)
+        })
+        Object.entries(headers).forEach(([name, value]) => {
+          response.headers.set(name, value)
         })
       },
     },
   })
 
-  // Refresh the session without blocking guest checkout.
-  // Guests may prepare a WhatsApp request, but /api/orders still requires
-  // authentication before creating a database order or reserving stock.
+  // Verify and refresh the session before any matched route uses Supabase.
   await supabase.auth.getClaims()
 
   return response
@@ -41,6 +47,11 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/checkout",
+    /*
+     * Run on application routes so server-rendered pages and route handlers
+     * receive refreshed Supabase cookies. Skip Next.js internals and static
+     * image assets to avoid unnecessary auth work.
+     */
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 }
