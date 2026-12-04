@@ -90,7 +90,7 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
       if (fetchedItemsError) itemLoadError = fetchedItemsError.message
       else invoiceItems = (fetchedItems ?? []) as InvoiceItem[]
     }
-    const { data: storeProfile } = await createClient()
+    const { data: storeProfile } = await supabase
       .from("store_profile_settings")
       .select("business_name,business_address,gstin,support_email,support_phone,return_policy,invoice_prefix")
       .eq("id", 1)
