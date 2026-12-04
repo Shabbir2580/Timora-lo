@@ -37,8 +37,7 @@ type ReturnFinanceRow = {
   refund_gateway_status: string | null
   refund_requested_amount_paise: number | null
 }
-type ReturnInventoryRow = { id: string; disposition: string | null; inspected_quantity: number | null; unit_cost_paise: number | null; inspected_at: string | null; quarantine_released_quantity: number; quarantine_released_at: string | null }
-type QuarantineReleaseRow = { id: string; quantity: number; unit_cost_paise: number; released_at: string }
+type ReturnInventoryFinanceEvent = { id: string | null; event_type: "restocked" | "damaged" | "quarantine_released" | "quarantine_held"; event_at: string | null; quantity: number; amount_paise: number }
 type InventoryAdjustmentRow = {
   id: string
   adjustment_type: "supplier_return" | "damaged_writeoff"
@@ -73,8 +72,7 @@ export default function FinanceReportsPage() {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [returnRows, setReturnRows] = useState<ReturnFinanceRow[]>([])
   const [inventoryAdjustments, setInventoryAdjustments] = useState<InventoryAdjustmentRow[]>([])
-  const [returnInventory, setReturnInventory] = useState<ReturnInventoryRow[]>([])
-  const [quarantineReleases, setQuarantineReleases] = useState<QuarantineReleaseRow[]>([])
+  const [returnInventoryEvents, setReturnInventoryEvents] = useState<ReturnInventoryFinanceEvent[]>([])
   const [costSummaries, setCostSummaries] = useState<OrderCostSummary[]>([])
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
@@ -133,34 +131,9 @@ export default function FinanceReportsPage() {
       setReturnRows(returnFinanceRows)
 
       if (canReadExpenses) {
-        const returnInventoryRows: ReturnInventoryRow[] = []
-        for (let offset = 0; ; offset += pageSize) {
-          const { data, error: returnItemsError } = await supabase
-            .from("return_request_items")
-            .select("id,disposition,inspected_quantity,unit_cost_paise,inspected_at,quarantine_released_quantity,quarantine_released_at")
-            .order("created_at", { ascending: true })
-            .order("id", { ascending: true })
-            .range(offset, offset + pageSize - 1)
-          if (returnItemsError) throw returnItemsError
-          const page = (data ?? []) as ReturnInventoryRow[]
-          returnInventoryRows.push(...page)
-          if (page.length < pageSize) break
-        }
-        setReturnInventory(returnInventoryRows)
-        const quarantineReleaseRows: QuarantineReleaseRow[] = []
-        for (let offset = 0; ; offset += pageSize) {
-          const { data, error: releaseError } = await supabase
-            .from("return_quarantine_releases")
-            .select("id,quantity,unit_cost_paise,released_at")
-            .order("released_at", { ascending: true })
-            .order("id", { ascending: true })
-            .range(offset, offset + pageSize - 1)
-          if (releaseError) throw releaseError
-          const page = (data ?? []) as QuarantineReleaseRow[]
-          quarantineReleaseRows.push(...page)
-          if (page.length < pageSize) break
-        }
-        setQuarantineReleases(quarantineReleaseRows)
+        const { data: returnInventoryEventRows, error: returnInventoryError } = await supabase.rpc("get_return_inventory_finance_events")
+        if (returnInventoryError) throw returnInventoryError
+        setReturnInventoryEvents((returnInventoryEventRows ?? []) as ReturnInventoryFinanceEvent[])
         const adjustmentRows: InventoryAdjustmentRow[] = []
         for (let offset = 0; ; offset += pageSize) {
           const { data, error: adjustmentError } = await supabase
@@ -203,8 +176,7 @@ export default function FinanceReportsPage() {
       } else {
         setExpenses([])
         setInventoryAdjustments([])
-        setReturnInventory([])
-        setQuarantineReleases([])
+        setReturnInventoryEvents([])
         setCostSummaries([])
       }
     } catch (err) {
@@ -289,11 +261,11 @@ export default function FinanceReportsPage() {
   const inventoryWriteoffPaise = eligibleInventoryAdjustments
     .filter(item => item.adjustment_type === "damaged_writeoff")
     .reduce((sum, item) => sum + Number(item.total_cost_paise || 0), 0)
-  const inspectedInPeriod = returnInventory.filter(item => item.inspected_at && localDate(new Date(item.inspected_at)) >= fromDate && localDate(new Date(item.inspected_at)) <= toDate)
-  const returnedStockRestockedPaise = inspectedInPeriod.filter(item => item.disposition === "restock").reduce((sum,item) => sum + Number(item.inspected_quantity || 0) * Number(item.unit_cost_paise || 0),0)
-  const damagedCustomerReturnPaise = inspectedInPeriod.filter(item => item.disposition === "damaged").reduce((sum,item) => sum + Number(item.inspected_quantity || 0) * Number(item.unit_cost_paise || 0),0)
-  const quarantineReleasePaise = quarantineReleases.filter(item => localDate(new Date(item.released_at)) >= fromDate && localDate(new Date(item.released_at)) <= toDate).reduce((sum,item) => sum + Number(item.quantity || 0) * Number(item.unit_cost_paise || 0),0)
-  const currentQuarantinePaise = returnInventory.filter(item => item.disposition === "quarantine").reduce((sum,item) => sum + Math.max(0,Number(item.inspected_quantity || 0)-Number(item.quarantine_released_quantity || 0)) * Number(item.unit_cost_paise || 0),0)
+  const returnInventoryEventsInPeriod = returnInventoryEvents.filter(item => item.event_at && localDate(new Date(item.event_at)) >= fromDate && localDate(new Date(item.event_at)) <= toDate)
+  const returnedStockRestockedPaise = returnInventoryEventsInPeriod.filter(item => item.event_type === "restocked").reduce((sum,item) => sum + Number(item.amount_paise || 0),0)
+  const damagedCustomerReturnPaise = returnInventoryEventsInPeriod.filter(item => item.event_type === "damaged").reduce((sum,item) => sum + Number(item.amount_paise || 0),0)
+  const quarantineReleasePaise = returnInventoryEventsInPeriod.filter(item => item.event_type === "quarantine_released").reduce((sum,item) => sum + Number(item.amount_paise || 0),0)
+  const currentQuarantinePaise = Number(returnInventoryEvents.find(item => item.event_type === "quarantine_held")?.amount_paise || 0)
   const processedRefunds = returnRows.filter((row) => row.status === "refunded" && row.refunded_at && localDate(new Date(row.refunded_at)) >= fromDate && localDate(new Date(row.refunded_at)) <= toDate)
   const refundPaise = processedRefunds.reduce((sum, row) => sum + Number(row.refund_amount_paise || 0), 0)
   const estimatedContributionPaise = collectedPaise - refundPaise - costOfGoodsPaise
