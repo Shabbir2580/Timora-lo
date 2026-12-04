@@ -38,7 +38,8 @@ type ReturnFinanceRow = {
   refund_requested_amount_paise: number | null
 }
 type ReturnInventoryRow = { id: string; disposition: string | null; inspected_quantity: number | null; unit_cost_paise: number | null; inspected_at: string | null; quarantine_released_quantity: number; quarantine_released_at: string | null }
-type QuarantineReleaseRow = { id: string; quantity: number; unit_cost_paise: number; released_at: string }\ntype InventoryAdjustmentRow = {
+type QuarantineReleaseRow = { id: string; quantity: number; unit_cost_paise: number; released_at: string }
+type InventoryAdjustmentRow = {
   id: string
   adjustment_type: "supplier_return" | "damaged_writeoff"
   supplier_name: string | null
@@ -72,7 +73,8 @@ export default function FinanceReportsPage() {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [returnRows, setReturnRows] = useState<ReturnFinanceRow[]>([])
   const [inventoryAdjustments, setInventoryAdjustments] = useState<InventoryAdjustmentRow[]>([])
-  const [returnInventory, setReturnInventory] = useState<ReturnInventoryRow[]>([])\n  const [quarantineReleases, setQuarantineReleases] = useState<QuarantineReleaseRow[]>([])
+  const [returnInventory, setReturnInventory] = useState<ReturnInventoryRow[]>([])
+  const [quarantineReleases, setQuarantineReleases] = useState<QuarantineReleaseRow[]>([])
   const [costSummaries, setCostSummaries] = useState<OrderCostSummary[]>([])
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
