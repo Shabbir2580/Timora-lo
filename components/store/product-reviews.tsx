@@ -125,9 +125,11 @@ export function ProductReviews({ productId, productName }: { productId: string; 
           for (const file of photos) {
             const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp"
             const path = userId + "/" + Date.now() + "-" + crypto.randomUUID() + "." + extension
+            // Track the path before awaiting upload: a network timeout can occur
+            // after Storage accepted the object but before the client got a response.
+            paths.push(path)
             const { error: uploadError } = await supabase.storage.from("product-review-photos").upload(path, file, { contentType: file.type, upsert: false })
             if (uploadError) throw uploadError
-            paths.push(path)
           }
           const { error: attachError } = await supabase.rpc("attach_product_review_photos", { p_product_id: productId, p_image_urls: paths })
           if (attachError) throw attachError
