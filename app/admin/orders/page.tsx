@@ -55,6 +55,34 @@ type CodOrder = {
 const money = (paise: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(Number(paise || 0) / 100)
 
+function getOrderIntegrityIssues(order: CodOrder): string[] {
+  const issues: string[] = []
+  const items = order.order_items ?? []
+  if (items.length === 0) {
+    issues.push(Number(order.subtotal_paise || 0) > 0 ? "Product line records are missing" : "No product line records found")
+  }
+  let itemSubtotal = 0
+  for (const item of items) {
+    const quantity = Number(item.quantity)
+    const unitPrice = Number(item.unit_price_paise)
+    const lineTotal = Number(item.line_total_paise)
+    if (!Number.isSafeInteger(quantity) || quantity < 1) {
+      issues.push(`Invalid quantity for ${item.product_name || "an item"}`)
+      continue
+    }
+    if (!Number.isSafeInteger(unitPrice) || unitPrice < 0 || !Number.isSafeInteger(lineTotal) || lineTotal < 0) {
+      issues.push(`Invalid price for ${item.product_name || "an item"}`)
+      continue
+    }
+    if (unitPrice * quantity !== lineTotal) issues.push(`Line total mismatch for ${item.product_name || "an item"}`)
+    itemSubtotal += lineTotal
+  }
+  if (items.length > 0 && itemSubtotal !== Number(order.subtotal_paise || 0)) issues.push("Product lines do not match the recorded subtotal")
+  const expectedTotal = Number(order.subtotal_paise || 0) + Number(order.shipping_paise || 0) - Number(order.discount_paise || 0)
+  if (Number(order.total_paise) !== expectedTotal) issues.push("Grand total does not reconcile with subtotal, shipping and discount")
+  return [...new Set(issues)]
+}
+
 export default function AdminOrdersPage() {
   const router = useRouter()
   const [checkingAccess, setCheckingAccess] = useState(true)
@@ -65,7 +93,7 @@ export default function AdminOrdersPage() {
   const [workingId, setWorkingId] = useState<string | null>(null)
   const [rejectingOrder, setRejectingOrder] = useState<string | null>(null)
   const [rejectionReason, setRejectionReason] = useState("")
-  const [filter, setFilter] = useState<"awaiting" | "all" | "cod" | "payment" | "cancelled" | "delivered">("all")
+  const [filter, setFilter] = useState<"awaiting" | "all" | "cod" | "payment" | "cancelled" | "delivered" | "integrity">("all")
   const [search, setSearch] = useState("")
   const [trackingNumber, setTrackingNumber] = useState("")
   const [courierName, setCourierName] = useState("")
@@ -385,9 +413,11 @@ export default function AdminOrdersPage() {
     return date >= monthStart && date <= now && order.order_status !== "cancelled"
   }).length
 
+  const integrityOrders = orders.filter((order) => getOrderIntegrityIssues(order).length > 0)
   const query = search.trim().toLowerCase()
   const visibleOrders = orders.filter((order) => {
     const matchesFilter = filter === "all"
+      || (filter === "integrity" && getOrderIntegrityIssues(order).length > 0)
       || (filter === "awaiting" && order.order_status === "pending_payment" && order.payment_status === "pending")
       || (filter === "cod" && order.payment_provider === "cod")
       || (filter === "payment" && order.payment_status !== "paid" && order.order_status !== "cancelled")
@@ -460,9 +490,17 @@ export default function AdminOrdersPage() {
           <div><p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-[#d4af37]">Order management</p><h1 className="mt-2 text-3xl font-medium sm:text-4xl">All Orders</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-white/55">Showing all orders by default. The summary cards count every order in the database; use the filters to narrow the list. Delete unwanted test orders to remove them from all order views.</p></div>
           <div className="flex flex-wrap gap-2">
             {role === "admin" && <button type="button" onClick={exportVisibleOrders} disabled={visibleOrders.length === 0} className="min-h-10 rounded-full border border-emerald-300/25 px-4 text-xs font-medium text-emerald-200 transition hover:bg-emerald-300/10 disabled:cursor-not-allowed disabled:opacity-40">Export CSV ({visibleOrders.length})</button>}
-            {([ ["awaiting","Awaiting review"], ["payment","Unpaid active orders"], ["cod","COD orders"], ["delivered","Delivered"], ["cancelled","Cancelled"], ["all","All orders"] ] as const).map(([value,label]) => <button key={value} type="button" onClick={() => setFilter(value)} className={`min-h-10 rounded-full px-4 text-xs font-medium ${filter === value ? "bg-[#d4af37] text-[#17130c]" : "border border-white/15 text-white/65"}`}>{label}</button>)}
+            {([ ["awaiting","Awaiting review"], ["integrity","Integrity issues"], ["payment","Unpaid active orders"], ["cod","COD orders"], ["delivered","Delivered"], ["cancelled","Cancelled"], ["all","All orders"] ] as const).map(([value,label]) => <button key={value} type="button" onClick={() => setFilter(value)} className={`min-h-10 rounded-full px-4 text-xs font-medium ${filter === value ? "bg-[#d4af37] text-[#17130c]" : "border border-white/15 text-white/65"}`}>{label}</button>)}
           </div>
         </div>
+
+        <section className="mt-6 rounded-xl border border-amber-300/25 bg-amber-300/[0.05] p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-200">Order integrity review</p><p className="mt-1 text-xs leading-5 text-white/50">Read-only checks of saved product lines and order arithmetic. Historical amounts are never changed here.</p></div>
+            <button type="button" onClick={() => setFilter("integrity")} className="inline-flex min-h-10 items-center justify-center rounded-full border border-amber-200/30 px-4 text-xs font-medium text-amber-100 hover:bg-amber-200/10">Review {integrityOrders.length} flagged order(s)</button>
+          </div>
+          {integrityOrders.length === 0 ? <p className="mt-3 flex items-center gap-2 text-sm text-emerald-200"><CheckCircle2 className="size-4" />No product-line or total mismatches found in the loaded orders.</p> : <p className="mt-3 text-sm text-amber-100">{integrityOrders.length} order(s) need manual review before relying on their invoice product details or fulfilment records.</p>}
+        </section>
 
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-white/10 bg-[#11110f] p-4"><div className="flex items-center gap-2 text-xs text-white/50"><Clock3 className="size-4 text-[#d4af37]" />Awaiting review</div><p className="mt-3 text-2xl font-semibold">{orders.filter((o) => o.payment_provider === "cod" && o.order_status === "pending_payment" && o.payment_status === "pending").length}</p></div>
@@ -497,7 +535,9 @@ export default function AdminOrdersPage() {
         <section className="mt-7 space-y-4">
           {loading && orders.length === 0 ? <p className="rounded-xl border border-white/10 p-8 text-center text-sm text-white/50">Loading orders...</p> : visibleOrders.length === 0 ? <div className="rounded-xl border border-white/10 bg-[#11110f] p-10 text-center"><PackageCheck className="mx-auto size-9 text-[#d4af37]/60" /><p className="mt-3 text-sm text-white/70">{filter === "awaiting" ? "No orders match this filter." : "No orders found yet."}</p><p className="mt-1 text-xs text-white/40">Orders from all payment methods appear here after checkout.</p></div> : visibleOrders.map((order) => {
             const awaiting = order.order_status === "pending_payment" && order.payment_status === "pending"
+            const integrityIssues = getOrderIntegrityIssues(order)
             return <article key={order.id} className="overflow-hidden rounded-2xl border border-white/10 bg-[#11110f]">
+              {integrityIssues.length > 0 && <div className="border-b border-amber-300/20 bg-amber-300/[0.045] px-4 py-3 sm:px-5"><p className="flex items-center gap-2 text-xs font-semibold text-amber-100"><ShieldCheck className="size-4" />Integrity warning · manual review required</p><ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-amber-100/75">{integrityIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div>}
               <div className="flex flex-col gap-3 border-b border-white/[0.08] p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
                 <div><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">Order #{order.id.slice(0, 8).toUpperCase()}</h2><span className={`rounded-full px-2.5 py-1 text-[10px] ${awaiting ? "bg-amber-300/10 text-amber-200" : order.order_status === "cancelled" ? "bg-red-400/10 text-red-300" : "bg-emerald-400/10 text-emerald-300"}`}>{awaiting ? "Awaiting approval" : order.order_status.replaceAll("_", " ")}</span><span className="rounded-full bg-white/5 px-2.5 py-1 text-[10px] text-white/55">{(order.payment_provider || "unknown").replaceAll("_", " ")}</span><span className="rounded-full bg-white/5 px-2.5 py-1 text-[10px] text-white/55">Payment: {order.payment_status}</span></div><p className="mt-2 text-xs text-white/40">Placed {new Date(order.created_at).toLocaleString("en-IN")}</p></div>
                 <div className="flex flex-col items-start gap-3 sm:items-end"><div className="text-left sm:text-right"><p className="text-xl font-semibold text-[#e4c878]">{money(order.total_paise)}</p><p className="mt-1 text-xs text-white/45">Subtotal {money(order.subtotal_paise)} · Discount {money(order.discount_paise || 0)} · Shipping {money(order.shipping_paise)}{order.coupon_code ? ` · ${order.coupon_code}` : ""}</p></div><div className="flex flex-wrap items-center gap-2"><InvoiceButton order={order} admin />{role === "admin" && ((order.order_status === "cancelled" && order.payment_status !== "paid" && order.payment_provider !== "razorpay") || (order.order_status === "pending_payment" && order.payment_status === "pending" && order.payment_provider !== "razorpay") || order.order_status === "delivered") && <button type="button" onClick={() => void deleteOrder(order)} disabled={workingId === order.id} aria-label={`Delete order ${order.id.slice(0, 8)}`} title="Delete eligible pending, cancelled, or delivered orders" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-red-400/30 px-3 text-xs text-red-200 hover:bg-red-400/10 disabled:opacity-50"><Trash2 className="size-4"/>{workingId === order.id ? "Deleting..." : "Delete order"}</button>}</div></div>
