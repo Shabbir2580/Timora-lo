@@ -147,6 +147,20 @@ export default function FinanceReportsPage() {
           if (page.length < pageSize) break
         }
         setReturnInventory(returnInventoryRows)
+        const quarantineReleaseRows: QuarantineReleaseRow[] = []
+        for (let offset = 0; ; offset += pageSize) {
+          const { data, error: releaseError } = await supabase
+            .from("return_quarantine_releases")
+            .select("id,quantity,unit_cost_paise,released_at")
+            .order("released_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(offset, offset + pageSize - 1)
+          if (releaseError) throw releaseError
+          const page = (data ?? []) as QuarantineReleaseRow[]
+          quarantineReleaseRows.push(...page)
+          if (page.length < pageSize) break
+        }
+        setQuarantineReleases(quarantineReleaseRows)
         const adjustmentRows: InventoryAdjustmentRow[] = []
         for (let offset = 0; ; offset += pageSize) {
           const { data, error: adjustmentError } = await supabase
@@ -190,6 +204,7 @@ export default function FinanceReportsPage() {
         setExpenses([])
         setInventoryAdjustments([])
         setReturnInventory([])
+        setQuarantineReleases([])
         setCostSummaries([])
       }
     } catch (err) {
