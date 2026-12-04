@@ -78,23 +78,50 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
     win.document.write("<!doctype html><title>Preparing Timora invoice</title><p>Preparing your invoice...</p>")
 
     const supabase = createClient()
-    let invoiceItems = Array.isArray(order.order_items) ? order.order_items : []
+    const suppliedItems = Array.isArray(order.order_items) ? order.order_items : []
+    let invoiceItems: InvoiceItem[] = suppliedItems
     let itemLoadError = ""
-    // Verify item rows against the order ID before printing to avoid a misleading zero-item invoice.
-    if (invoiceItems.length === 0) {
+    let profileLoadError = ""
+    let storeProfile: {
+      business_name?: string | null
+      business_address?: string | null
+      gstin?: string | null
+      support_email?: string | null
+      support_phone?: string | null
+      return_policy?: string | null
+      invoice_prefix?: string | null
+    } | null = null
+
+    // Always read the canonical order-item rows at print time. This avoids stale
+    // page state and confirms that the printed lines belong to this exact order.
+    try {
       const { data: fetchedItems, error: fetchedItemsError } = await supabase
         .from("order_items")
         .select("id,order_id,product_name,product_slug,quantity,unit_price_paise,line_total_paise,variant")
         .eq("order_id", order.id)
         .order("id", { ascending: true })
-      if (fetchedItemsError) itemLoadError = fetchedItemsError.message
-      else invoiceItems = (fetchedItems ?? []) as InvoiceItem[]
+      if (fetchedItemsError) {
+        itemLoadError = fetchedItemsError.message
+      } else if ((fetchedItems ?? []).length > 0) {
+        invoiceItems = fetchedItems as InvoiceItem[]
+      } else if (suppliedItems.length === 0) {
+        invoiceItems = []
+      }
+    } catch (error) {
+      itemLoadError = error instanceof Error ? error.message : "Could not read order item details."
     }
-    const { data: storeProfile } = await supabase
-      .from("store_profile_settings")
-      .select("business_name,business_address,gstin,support_email,support_phone,return_policy,invoice_prefix")
-      .eq("id", 1)
-      .maybeSingle()
+
+    try {
+      const { data, error } = await supabase
+        .from("store_profile_settings")
+        .select("business_name,business_address,gstin,support_email,support_phone,return_policy,invoice_prefix")
+        .eq("id", 1)
+        .maybeSingle()
+      if (error) profileLoadError = error.message
+      else storeProfile = data
+    } catch (error) {
+      profileLoadError = error instanceof Error ? error.message : "Could not load store profile."
+    }
     const businessName = storeProfile?.business_name || "Timora"
     const invoicePrefix = (storeProfile?.invoice_prefix || "TM").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 12) || "TM"
     const sellerDetails = [
@@ -203,6 +230,8 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
         <table><thead><tr><th>Product description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Line total</th></tr></thead>
           <tbody>${items || `<tr><td colspan="4">${itemLoadError ? "Product details could not be loaded: " + safe(itemLoadError) : "No product line items are currently linked to this order. Do not use this invoice as a complete itemised record until the order is reviewed."}</td></tr>`}</tbody></table>
         ${hasItemMismatch ? `<div class="note">Order item totals (${money(itemSubtotal)}) do not match the stored item subtotal (${money(order.subtotal_paise)}). Please review this order before using the invoice for accounting.</div>` : ""}
+        ${itemLoadError ? `<div class="note">Item records could not be refreshed from the database: ${safe(itemLoadError)}. ${orderItems.length ? "The available order item snapshot is shown instead." : "This invoice is incomplete until item records can be loaded."}</div>` : ""}
+        ${profileLoadError ? `<div class="note">Store profile could not be loaded. Default Timora seller details are shown.</div>` : ""}
         <div class="lower">
           <section class="shipping-panel"><h2>Delivery information</h2>
             <p class="shipping-row"><b>Courier:</b> ${safe(order.courier_name || "Not assigned")}</p>
