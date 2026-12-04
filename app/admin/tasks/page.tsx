@@ -105,6 +105,7 @@ export default function AdminTasksPage() {
           for (let offset = 0; ; offset += 500) {
             const { data, error } = await supabase.from("employee_tasks").select("*")
               .or(`status.neq.done,due_date.eq.${today},and(created_at.gte.${todayStart},created_at.lt.${tomorrowStart})`)
+              .order("due_date", { ascending: true, nullsFirst: false })
               .order("created_at", { ascending: false })
               .order("id", { ascending: true })
               .range(offset, offset + 499)
