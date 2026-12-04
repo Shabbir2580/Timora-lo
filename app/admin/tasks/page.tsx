@@ -53,7 +53,6 @@ const localDateKey = () => {
   const now = new Date()
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
 }
-const isTaskArchived = (task: Task) => task.status === "done" && !!task.reviewed_at && Date.now() - new Date(task.reviewed_at).getTime() >= 30 * 24 * 60 * 60 * 1000
 
 const friendlyError = (error: unknown) => {
   if (error && typeof error === "object" && "message" in error) return String((error as { message: unknown }).message)
@@ -78,7 +77,6 @@ export default function AdminTasksPage() {
   const [taskStatusFilter, setTaskStatusFilter] = useState<"all" | TaskStatus>("all")
   const [taskPriorityFilter, setTaskPriorityFilter] = useState<"all" | Priority>("all")
   const [taskDueFilter, setTaskDueFilter] = useState<"all" | "overdue" | "upcoming" | "no_date">("all")
-  const [showArchivedTasks, setShowArchivedTasks] = useState(false)
   const [priority, setPriority] = useState<Priority>("normal")
   const [dueDate, setDueDate] = useState("")
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({})
@@ -99,8 +97,11 @@ export default function AdminTasksPage() {
         staffRequest,
         (async () => {
           const allTasks: Task[] = []
+          const today = localDateKey()
+          const todayStart = new Date(`${today}T00:00:00`).toISOString()
           for (let offset = 0; ; offset += 500) {
             const { data, error } = await supabase.from("employee_tasks").select("*")
+              .or(`status.neq.done,due_date.eq.${today},created_at.gte.${todayStart}`)
               .order("created_at", { ascending: false })
               .order("id", { ascending: true })
               .range(offset, offset + 499)
@@ -244,9 +245,9 @@ export default function AdminTasksPage() {
 
   const visibleTasks = useMemo(() => tasks
     .filter((task) => role !== "admin" || taskEmployeeFilter === "all" || task.assigned_to === taskEmployeeFilter), [tasks, role, taskEmployeeFilter])
-  const activeTasks = useMemo(() => visibleTasks.filter((task) => !isTaskArchived(task)), [visibleTasks])
-  const archivedTasks = useMemo(() => visibleTasks.filter(isTaskArchived), [visibleTasks])
-  const taskListTasks = showArchivedTasks ? archivedTasks : activeTasks
+  // Show all unfinished assignments plus tasks due or created today.
+  const taskListTasks = visibleTasks
+  const activeTasks = taskListTasks
   const filteredTasks = useMemo(() => {
     const query = taskSearch.trim().toLocaleLowerCase()
     const today = localDateKey()
@@ -351,7 +352,7 @@ export default function AdminTasksPage() {
       </section>}
 
       <section className="mt-7 space-y-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">{showArchivedTasks ? "Archived completed tasks" : role === "admin" ? (taskEmployeeFilter === "all" ? "All assigned tasks" : `Work for ${staff.find((member) => member.user_id === taskEmployeeFilter)?.display_name || "selected employee"}`) : "Your assigned tasks"}</h2><p className="mt-1 text-xs text-white/35">{showArchivedTasks ? "Approved tasks are moved here 30 days after admin approval and retained for history." : "Completed tasks stay here for 30 days after approval. Unfinished work remains until approved."}</p></div><div className="flex items-center gap-2"><span className="text-xs text-white/40">{filteredTasks.length} of {taskListTasks.length} task(s)</span><button type="button" onClick={() => { setShowArchivedTasks((value) => !value); setTaskSearch(""); setTaskStatusFilter("all"); setTaskPriorityFilter("all"); setTaskDueFilter("all") }} className="min-h-9 rounded-lg border border-[#d9b65d]/25 px-3 text-xs text-[#e4cc8d] hover:bg-[#d9b65d]/10">{showArchivedTasks ? "Back to active tasks" : `Archived (${archivedTasks.length})`}</button></div></div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">{role === "admin" ? (taskEmployeeFilter === "all" ? "Today's work & unfinished assignments" : `Work for ${staff.find((member) => member.user_id === taskEmployeeFilter)?.display_name || "selected employee"}`) : "Today's work & unfinished assignments"}</h2><p className="mt-1 text-xs text-white/35">Shows unfinished assignments plus tasks due or created today. Older approved tasks are permanently deleted after 30 days.</p></div><div className="flex items-center gap-2"><span className="text-xs text-white/40">{filteredTasks.length} of {taskListTasks.length} task(s)</span></div></div>
         <div className="grid gap-3 rounded-2xl border border-white/[0.08] bg-[#101112] p-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.6fr)_repeat(3,minmax(130px,1fr))_auto]">
           <label className="relative block sm:col-span-2 xl:col-span-1">
             <span className="sr-only">Search tasks</span>
@@ -388,7 +389,7 @@ export default function AdminTasksPage() {
             <button type="button" onClick={() => { setTaskSearch(""); setTaskStatusFilter("all"); setTaskPriorityFilter("all"); setTaskDueFilter("all"); if (role === "admin") setTaskEmployeeFilter("all") }} className="min-h-11 w-full rounded-lg border border-white/10 px-3 text-xs text-white/65 transition hover:border-[#d9b65d]/40 hover:text-[#e4cc8d]">Clear filters</button>
           </div>
         </div>
-        {loading && tasks.length === 0 ? <div className="rounded-2xl border border-white/10 bg-[#101112] p-10 text-center"><LoaderCircle className="mx-auto size-6 animate-spin text-[#d9b65d]" /><p className="mt-3 text-sm text-white/50">Loading assigned work…</p></div> : filteredTasks.length === 0 ? <div className="rounded-2xl border border-white/10 bg-[#101112] p-10 text-center"><ClipboardList className="mx-auto size-8 text-[#d9b65d]/60" /><p className="mt-3 text-sm text-white/65">{taskError ? "Tasks are unavailable until the database issue is fixed." : taskListTasks.length > 0 ? "No tasks match these filters." : showArchivedTasks ? "No tasks have reached the 30-day archive period." : "No tasks found."}</p><p className="mt-1 text-xs text-white/40">{taskListTasks.length > 0 ? "Change or clear the filters to see more work." : showArchivedTasks ? "Approved work will appear here 30 days after its review date." : role === "admin" ? "Assign the first task using the form above." : "Your administrator has not assigned work to you yet."}</p></div> : filteredTasks.map((task) => {
+        {loading && tasks.length === 0 ? <div className="rounded-2xl border border-white/10 bg-[#101112] p-10 text-center"><LoaderCircle className="mx-auto size-6 animate-spin text-[#d9b65d]" /><p className="mt-3 text-sm text-white/50">Loading assigned work…</p></div> : filteredTasks.length === 0 ? <div className="rounded-2xl border border-white/10 bg-[#101112] p-10 text-center"><ClipboardList className="mx-auto size-8 text-[#d9b65d]/60" /><p className="mt-3 text-sm text-white/65">{taskError ? "Tasks are unavailable until the database issue is fixed." : taskListTasks.length > 0 ? "No tasks match these filters." : "No work due today or unfinished assignments."}</p><p className="mt-1 text-xs text-white/40">{taskListTasks.length > 0 ? "Change or clear the filters to see more work." : role === "admin" ? "Assign the first task using the form above." : "Your administrator has not assigned work to you yet."}</p></div> : filteredTasks.map((task) => {
           const assignedMember = staff.find((member) => member.user_id === task.assigned_to)
           const overdue = !!task.due_date && task.due_date < localDateKey() && task.status !== "done"
           const busy = busyTaskId === task.id
