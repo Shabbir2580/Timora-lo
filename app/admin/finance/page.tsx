@@ -37,6 +37,7 @@ type ReturnFinanceRow = {
   refund_gateway_status: string | null
   refund_requested_amount_paise: number | null
 }
+type ReturnInventoryRow = { id: string; disposition: string | null; inspected_quantity: number | null; unit_cost_paise: number | null; inspected_at: string | null; quarantine_released_quantity: number; quarantine_released_at: string | null }
 type InventoryAdjustmentRow = {
   id: string
   adjustment_type: "supplier_return" | "damaged_writeoff"
@@ -70,7 +71,8 @@ export default function FinanceReportsPage() {
   const [orders, setOrders] = useState<OrderFinanceRow[]>([])
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [returnRows, setReturnRows] = useState<ReturnFinanceRow[]>([])
-  const [inventoryAdjustments, setInventoryAdjustments] = useState<InventoryAdjustmentRow[]>([])\n  const [returnInventory, setReturnInventory] = useState<ReturnInventoryRow[]>([])
+  const [inventoryAdjustments, setInventoryAdjustments] = useState<InventoryAdjustmentRow[]>([])
+  const [returnInventory, setReturnInventory] = useState<ReturnInventoryRow[]>([])
   const [costSummaries, setCostSummaries] = useState<OrderCostSummary[]>([])
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
@@ -129,6 +131,20 @@ export default function FinanceReportsPage() {
       setReturnRows(returnFinanceRows)
 
       if (canReadExpenses) {
+        const returnInventoryRows: ReturnInventoryRow[] = []
+        for (let offset = 0; ; offset += pageSize) {
+          const { data, error: returnItemsError } = await supabase
+            .from("return_request_items")
+            .select("id,disposition,inspected_quantity,unit_cost_paise,inspected_at,quarantine_released_quantity,quarantine_released_at")
+            .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(offset, offset + pageSize - 1)
+          if (returnItemsError) throw returnItemsError
+          const page = (data ?? []) as ReturnInventoryRow[]
+          returnInventoryRows.push(...page)
+          if (page.length < pageSize) break
+        }
+        setReturnInventory(returnInventoryRows)
         const adjustmentRows: InventoryAdjustmentRow[] = []
         for (let offset = 0; ; offset += pageSize) {
           const { data, error: adjustmentError } = await supabase
@@ -171,6 +187,7 @@ export default function FinanceReportsPage() {
       } else {
         setExpenses([])
         setInventoryAdjustments([])
+        setReturnInventory([])
         setCostSummaries([])
       }
     } catch (err) {
