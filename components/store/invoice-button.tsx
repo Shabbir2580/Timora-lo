@@ -99,7 +99,7 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
       : order.payment_verified_at
 
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-      <title>Timora Tax Invoice ${safe(invoiceNumber)}</title>
+      <title>Timora Invoice ${safe(invoiceNumber)}</title>
       <style>
         :root{--gold:#b08b35;--gold-dark:#80601e;--ink:#171713;--muted:#716f67;--line:#e8e4d9;--paper:#fff;--soft:#f8f6f0;--dark:#171713}
         *{box-sizing:border-box}html{print-color-adjust:exact;-webkit-print-color-adjust:exact}
