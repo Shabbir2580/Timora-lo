@@ -38,7 +38,7 @@ type ReturnFinanceRow = {
   refund_requested_amount_paise: number | null
 }
 type ReturnInventoryRow = { id: string; disposition: string | null; inspected_quantity: number | null; unit_cost_paise: number | null; inspected_at: string | null; quarantine_released_quantity: number; quarantine_released_at: string | null }
-type InventoryAdjustmentRow = {
+type QuarantineReleaseRow = { id: string; quantity: number; unit_cost_paise: number; released_at: string }\ntype InventoryAdjustmentRow = {
   id: string
   adjustment_type: "supplier_return" | "damaged_writeoff"
   supplier_name: string | null
@@ -72,7 +72,7 @@ export default function FinanceReportsPage() {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [returnRows, setReturnRows] = useState<ReturnFinanceRow[]>([])
   const [inventoryAdjustments, setInventoryAdjustments] = useState<InventoryAdjustmentRow[]>([])
-  const [returnInventory, setReturnInventory] = useState<ReturnInventoryRow[]>([])
+  const [returnInventory, setReturnInventory] = useState<ReturnInventoryRow[]>([])\n  const [quarantineReleases, setQuarantineReleases] = useState<QuarantineReleaseRow[]>([])
   const [costSummaries, setCostSummaries] = useState<OrderCostSummary[]>([])
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
@@ -275,7 +275,7 @@ export default function FinanceReportsPage() {
   const inspectedInPeriod = returnInventory.filter(item => item.inspected_at && localDate(new Date(item.inspected_at)) >= fromDate && localDate(new Date(item.inspected_at)) <= toDate)
   const returnedStockRestockedPaise = inspectedInPeriod.filter(item => item.disposition === "restock").reduce((sum,item) => sum + Number(item.inspected_quantity || 0) * Number(item.unit_cost_paise || 0),0)
   const damagedCustomerReturnPaise = inspectedInPeriod.filter(item => item.disposition === "damaged").reduce((sum,item) => sum + Number(item.inspected_quantity || 0) * Number(item.unit_cost_paise || 0),0)
-  const quarantineReleasePaise = returnInventory.filter(item => item.quarantine_released_at && localDate(new Date(item.quarantine_released_at)) >= fromDate && localDate(new Date(item.quarantine_released_at)) <= toDate).reduce((sum,item) => sum + Number(item.quarantine_released_quantity || 0) * Number(item.unit_cost_paise || 0),0)
+  const quarantineReleasePaise = quarantineReleases.filter(item => localDate(new Date(item.released_at)) >= fromDate && localDate(new Date(item.released_at)) <= toDate).reduce((sum,item) => sum + Number(item.quantity || 0) * Number(item.unit_cost_paise || 0),0)
   const currentQuarantinePaise = returnInventory.filter(item => item.disposition === "quarantine").reduce((sum,item) => sum + Math.max(0,Number(item.inspected_quantity || 0)-Number(item.quarantine_released_quantity || 0)) * Number(item.unit_cost_paise || 0),0)
   const processedRefunds = returnRows.filter((row) => row.status === "refunded" && row.refunded_at && localDate(new Date(row.refunded_at)) >= fromDate && localDate(new Date(row.refunded_at)) <= toDate)
   const refundPaise = processedRefunds.reduce((sum, row) => sum + Number(row.refund_amount_paise || 0), 0)
