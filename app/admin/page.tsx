@@ -305,6 +305,43 @@ export default function AdminDashboardPage() {
     return () => { active = false }
   }, [router, loadDashboard])
 
+  useEffect(() => {
+    if (!role) return
+    let active = true
+    let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null = null
+
+    async function subscribeToStaffNotifications() {
+      const supabase = createClient()
+      const { data: { user }, error } = await supabase.auth.getUser()
+      if (error || !user || !active) return
+
+      const refreshNotifications = async () => {
+        const [latest, unread] = await Promise.all([
+          supabase.from("customer_notifications").select("id,title,message,href,created_at,read_at").eq("customer_id", user.id).order("created_at", { ascending: false }).limit(5),
+          supabase.from("customer_notifications").select("id", { count: "exact", head: true }).eq("customer_id", user.id).is("read_at", null),
+        ])
+        if (!active) return
+        if (!latest.error) setStaffNotifications((latest.data ?? []) as typeof staffNotifications)
+        if (!unread.error) setUnreadNotificationCount(unread.count ?? 0)
+      }
+
+      channel = supabase.channel(`staff-notifications-${user.id}`)
+        .on("postgres_changes", {
+          event: "*",
+          schema: "public",
+          table: "customer_notifications",
+          filter: `customer_id=eq.${user.id}`,
+        }, () => { void refreshNotifications() })
+        .subscribe()
+    }
+
+    void subscribeToStaffNotifications()
+    return () => {
+      active = false
+      if (channel) void createClient().removeChannel(channel)
+    }
+  }, [role])
+
   const lowStock = products
   const signOut = async () => {
     const supabase = createClient()
