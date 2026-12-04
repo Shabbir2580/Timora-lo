@@ -3,12 +3,15 @@
 import { FileText } from "lucide-react"
 
 type InvoiceItem = {
+  id?: string
   product_name: string
   quantity: number
   unit_price_paise: number
   line_total_paise: number
   variant?: string | null
+  product_slug?: string | null
 }
+
 type InvoiceOrder = {
   id: string
   customer_name: string
@@ -26,7 +29,14 @@ type InvoiceOrder = {
   total_paise: number
   payment_provider?: string | null
   payment_status?: string | null
+  payment_reference?: string | null
+  payment_verified_at?: string | null
+  cod_collected_at?: string | null
   order_status?: string | null
+  tracking_number?: string | null
+  courier_name?: string | null
+  shipped_at?: string | null
+  delivered_at?: string | null
   created_at: string
   order_items?: InvoiceItem[]
 }
@@ -39,42 +49,147 @@ const safe = (value: unknown) => String(value ?? "").replace(/[&<>"]/g, (char) =
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;",
 }[char] || char))
 
+const date = (value?: string | null) => value
+  ? new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+  : "Not available"
+
+const dateTime = (value?: string | null) => value
+  ? new Date(value).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+  : "Not available"
+
+const titleCase = (value?: string | null) => (value || "Not available")
+  .replace(/_/g, " ")
+  .replace(/\\b\\w/g, (letter) => letter.toUpperCase())
+
 export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; admin?: boolean }) {
   function printInvoice() {
     if (order.order_status === "pending_payment" || order.order_status === "cancelled") {
       window.alert("An invoice is available after the order is confirmed. Pending or cancelled orders cannot be invoiced.")
       return
     }
+
     const invoiceNumber = `TM-${new Date(order.created_at).getFullYear()}-${order.id.replace(/-/g, "").slice(0, 10).toUpperCase()}`
-    const items = (order.order_items ?? []).map((item, index) => `
-      <tr><td><span class="item-index">${String(index + 1).padStart(2, "0")}</span><span class="item-name">${safe(item.product_name)}</span>${item.variant && item.variant !== "Default" ? `<small>Variant: ${safe(item.variant)}</small>` : ""}</td>
-      <td class="num">${item.quantity}</td><td class="num">${money(item.unit_price_paise)}</td><td class="num amount">${money(item.line_total_paise)}</td></tr>`).join("")
-    const address = [order.address, order.landmark, order.city, order.state, order.pincode].filter(Boolean).map(safe).join(", ")
-    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Timora invoice ${safe(invoiceNumber)}</title>
+    const orderItems = order.order_items ?? []
+    const itemCount = orderItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+    const items = orderItems.map((item, index) => `
+      <tr>
+        <td class="product-cell">
+          <div class="product-line"><span class="item-index">${String(index + 1).padStart(2, "0")}</span>
+            <div><strong>${safe(item.product_name)}</strong>
+              ${item.variant && item.variant !== "Default" ? `<small>Variant: ${safe(item.variant)}</small>` : ""}
+              <small>Item ${String(index + 1).padStart(2, "0")}</small>
+            </div>
+          </div>
+        </td>
+        <td class="num">${Number(item.quantity || 0)}</td>
+        <td class="num">${money(item.unit_price_paise)}</td>
+        <td class="num amount">${money(item.line_total_paise)}</td>
+      </tr>`).join("")
+
+    const address = [order.address, order.landmark, order.city, order.state, order.pincode]
+      .filter(Boolean).map(safe).join(", ")
+    const paymentMethod = order.payment_provider === "cod"
+      ? "Cash on Delivery"
+      : order.payment_provider === "razorpay"
+        ? "Razorpay"
+        : titleCase(order.payment_provider)
+    const paymentReference = order.payment_reference || "Not provided"
+    const paymentRecordedAt = order.payment_provider === "cod"
+      ? order.cod_collected_at
+      : order.payment_verified_at
+
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>Timora Tax Invoice ${safe(invoiceNumber)}</title>
       <style>
-      :root{--gold:#b08b35;--ink:#191914;--muted:#77766f;--line:#e8e4d9;--paper:#fff;--soft:#f8f6f0}
-      *{box-sizing:border-box}body{font:14px/1.55 Arial,Helvetica,sans-serif;color:var(--ink);margin:0;background:#f0eee8;padding:28px}
-      .sheet{max-width:850px;margin:0 auto;background:var(--paper);padding:44px 48px;box-shadow:0 12px 45px #00000012}
-      header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding-bottom:28px;border-bottom:1px solid var(--line)}
-      .brand-mark{font-size:30px;font-weight:800;letter-spacing:5px;color:var(--gold);margin:0}.tagline{margin:4px 0;color:var(--muted);font-size:11px;letter-spacing:1.5px;text-transform:uppercase}
-      .eyebrow{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);font-weight:bold}.doc-title{font-size:26px;letter-spacing:1px;margin:3px 0 8px}.meta{font-size:11px;color:var(--muted);line-height:1.9}.right{text-align:right}
-      .status{display:inline-block;background:var(--soft);border:1px solid var(--line);padding:4px 9px;border-radius:20px;font-size:10px;text-transform:capitalize}
-      .blocks{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:26px 0}.panel{border:1px solid var(--line);padding:17px 18px;border-radius:8px;min-width:0}.panel h2{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin:0 0 10px}.customer{font-size:16px;font-weight:bold}.muted{color:var(--muted);font-size:12px;line-height:1.7;overflow-wrap:anywhere}
-      table{width:100%;border-collapse:collapse;margin-top:12px}th{background:var(--soft);color:#68665d;font-size:9px;text-transform:uppercase;letter-spacing:1px;padding:12px 10px;text-align:left}td{padding:14px 10px;border-bottom:1px solid var(--line);font-size:12px}th:first-child,td:first-child{width:52%}.num{text-align:right;white-space:nowrap}.item-index{display:inline-block;color:var(--gold);font-size:10px;margin-right:10px}.item-name{font-weight:600}small{display:block;color:var(--muted);margin:4px 0 0 28px;font-size:10px}.amount{font-weight:600}
-      .bottom{display:flex;justify-content:flex-end;margin-top:24px}.totals{border:1px solid var(--line);border-radius:8px;padding:16px 18px}.line{display:flex;justify-content:space-between;gap:16px;padding:7px 0;font-size:12px}.line span:first-child{color:var(--muted)}.grand{border-top:1px solid var(--line);margin-top:8px;padding-top:14px;font-size:17px;font-weight:bold}.grand span:first-child{color:var(--ink)}.grand span:last-child{color:var(--gold)}
-      footer{margin-top:32px;padding-top:18px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;color:var(--muted);font-size:10px}.thanks{font-size:13px;color:var(--ink);font-weight:bold}
-      @media(max-width:620px){body{padding:0;background:#fff}.sheet{padding:24px 18px;box-shadow:none}header{gap:12px}.brand-mark{font-size:23px;letter-spacing:3px}.doc-title{font-size:20px}.blocks,.bottom{display:flex;justify-content:flex-end}.right{max-width:52%;overflow-wrap:anywhere}.bottom{gap:14px}td,th{padding:10px 5px;font-size:10px}th:first-child,td:first-child{width:auto}.item-index{margin-right:4px}}
-      @media print{body{padding:0;background:#fff}.sheet{max-width:none;padding:0;box-shadow:none}@page{size:A4;margin:15mm}}
-      </style></head><body><main class="sheet">
-      <header><div><p class="brand-mark">TIMORA</p><p class="tagline">Timeless style. Modern shopping.</p></div><div class="right"><div class="eyebrow">Order document</div><h1 class="doc-title">INVOICE</h1><div class="meta">Reference: ${safe(invoiceNumber)}<br>Order date: ${safe(new Date(order.created_at).toLocaleDateString("en-IN"))}<br>Order ID: ${safe(order.id)}</div></div></header>
-      <div class="blocks"><section class="panel"><h2>Customer / bill to</h2><div class="customer">${safe(order.customer_name)}</div><p class="muted">${safe(order.customer_email || "")}<br>${safe(order.customer_phone || "")}<br>${address}</p></section>
-      <section class="panel"><h2>Order details</h2><p>Order status: <span class="status">${safe((order.order_status || "received").replace(/_/g, " "))}</span></p><p class="muted">Payment method: ${safe((order.payment_provider || "Not provided").replace(/_/g, " "))}<br>Payment status: ${safe(order.payment_status || "Not available")}</p></section></div>
-      <div class="eyebrow">Purchased items</div><table><thead><tr><th>Product</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead><tbody>${items || '<tr><td colspan="4">No item details available</td></tr>'}</tbody></table>
-      <div class="bottom"><section class="totals"><div class="eyebrow">Payment summary</div><div class="line"><span>Subtotal</span><span>${money(order.subtotal_paise)}</span></div>
-      ${Number(order.discount_paise || 0) > 0 ? `<div class="line"><span>Discount ${order.coupon_code ? `(${safe(order.coupon_code)})` : ""}</span><span>−${money(Number(order.discount_paise))}</span></div>` : ""}
-      <div class="line"><span>Shipping</span><span>${money(order.shipping_paise)}</span></div><div class="line grand"><span>Order total</span><span>${money(order.total_paise)}</span></div></section></div>
-      <footer><span>Thank you for choosing Timora.</span><span>Generated from Timora order records</span></footer></main><script>window.onload=()=>window.print()</script></body></html>`
-    const win = window.open("", "_blank", "width=900,height=700")
+        :root{--gold:#b08b35;--gold-dark:#80601e;--ink:#171713;--muted:#716f67;--line:#e8e4d9;--paper:#fff;--soft:#f8f6f0;--dark:#171713}
+        *{box-sizing:border-box}html{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+        body{font:13px/1.55 Arial,Helvetica,sans-serif;color:var(--ink);margin:0;background:#efede7;padding:28px}
+        .sheet{max-width:850px;min-height:1050px;margin:0 auto;background:var(--paper);padding:42px 48px;box-shadow:0 12px 45px #00000012}
+        .topline{height:5px;background:linear-gradient(90deg,#80601e,#d8bb70,#80601e);margin:-42px -48px 32px}
+        header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding-bottom:24px;border-bottom:1px solid var(--line)}
+        .brand-mark{font-size:30px;font-weight:800;letter-spacing:5px;color:var(--gold);margin:0}.tagline{margin:3px 0 0;color:var(--muted);font-size:10px;letter-spacing:1.6px;text-transform:uppercase}
+        .seller{margin-top:12px;color:var(--muted);font-size:10px;line-height:1.7}
+        .eyebrow{font-size:9px;letter-spacing:1.8px;text-transform:uppercase;color:var(--gold-dark);font-weight:bold}
+        .doc-title{font-size:27px;letter-spacing:1.5px;margin:4px 0 7px}.meta{font-size:10px;color:var(--muted);line-height:1.9}.right{text-align:right}
+        .status{display:inline-block;background:var(--soft);border:1px solid var(--line);padding:3px 9px;border-radius:20px;font-size:9px;text-transform:capitalize}
+        .summary-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0}
+        .summary-cell{padding:11px 13px;background:var(--soft);border:1px solid var(--line);border-radius:6px;min-width:0}
+        .summary-label{font-size:8px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+        .summary-value{font-size:11px;font-weight:700;margin-top:4px;overflow-wrap:anywhere}
+        .blocks{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0 25px}
+        .panel{border:1px solid var(--line);padding:15px 16px;border-radius:7px;min-width:0}
+        .panel h2{font-size:9px;text-transform:uppercase;letter-spacing:1.4px;color:var(--muted);margin:0 0 9px}
+        .customer{font-size:14px;font-weight:bold}.muted{color:var(--muted);font-size:10px;line-height:1.8;overflow-wrap:anywhere;margin:5px 0 0}
+        .section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px}
+        .section-heading .count{font-size:10px;color:var(--muted)}
+        table{width:100%;border-collapse:collapse;margin-top:10px}
+        th{background:#f2eee3;color:#625b4d;font-size:8px;text-transform:uppercase;letter-spacing:1px;padding:11px 9px;text-align:left}
+        td{padding:13px 9px;border-bottom:1px solid var(--line);font-size:10px;vertical-align:top}
+        th:first-child,td:first-child{width:50%}.num{text-align:right;white-space:nowrap}
+        .product-line{display:flex;gap:9px;align-items:flex-start}.item-index{color:var(--gold-dark);font-size:9px;font-weight:bold;padding-top:1px}
+        .product-cell strong{font-size:11px;font-weight:700}.product-cell small{display:block;color:var(--muted);font-size:9px;margin-top:3px}.amount{font-weight:700}
+        .lower{display:grid;grid-template-columns:1fr 260px;gap:18px;align-items:start;margin-top:22px}
+        .shipping-panel{border:1px solid var(--line);border-radius:7px;padding:14px}
+        .shipping-panel h2{font-size:9px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+        .shipping-row{font-size:10px;line-height:1.8;margin:4px 0}.shipping-row b{font-weight:600}
+        .totals{border:1px solid var(--line);border-radius:7px;padding:14px 15px}
+        .totals-title{font-size:9px;letter-spacing:1.4px;text-transform:uppercase;color:var(--gold-dark);font-weight:bold;margin-bottom:7px}
+        .line{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:10px}
+        .line span:first-child{color:var(--muted)}.grand{border-top:1px solid var(--line);margin-top:7px;padding-top:12px;font-size:15px;font-weight:bold}
+        .grand span:first-child{color:var(--ink)}.grand span:last-child{color:var(--gold-dark)}
+        .payment-panel{margin-top:16px;border:1px solid var(--line);border-radius:7px;padding:14px 16px}
+        .payment-panel h2{font-size:9px;text-transform:uppercase;letter-spacing:1.4px;color:var(--muted);margin:0 0 9px}
+        .payment-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+        .payment-label{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}.payment-value{font-size:10px;font-weight:600;margin-top:3px;overflow-wrap:anywhere}
+        .note{margin-top:17px;padding:11px 13px;background:var(--soft);border-left:3px solid var(--gold);font-size:9px;color:var(--muted)}
+        footer{margin-top:26px;padding-top:15px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:14px;color:var(--muted);font-size:9px}
+        .thanks{font-size:12px;color:var(--ink);font-weight:bold}.footer-right{text-align:right}
+        @media(max-width:620px){body{padding:0;background:#fff}.sheet{min-height:0;padding:25px 17px;box-shadow:none}.topline{margin:-25px -17px 23px}header{gap:12px}.brand-mark{font-size:23px;letter-spacing:3px}.doc-title{font-size:20px}.summary-strip{gap:6px}.summary-cell{padding:9px 7px}.summary-value{font-size:9px}.blocks{gap:8px}.panel{padding:11px}.lower{grid-template-columns:1fr}.totals{max-width:none}.payment-grid{grid-template-columns:1fr 1fr}.right{max-width:55%;overflow-wrap:anywhere}td,th{padding:9px 5px;font-size:9px}.product-cell strong{font-size:10px}}
+        @media print{body{padding:0;background:#fff}.sheet{max-width:none;min-height:0;padding:0;box-shadow:none}.topline{margin:0 0 25px}@page{size:A4;margin:14mm}}
+      </style></head><body><main class="sheet"><div class="topline"></div>
+        <header>
+          <div><p class="brand-mark">TIMORA</p><p class="tagline">Timeless style. Modern shopping.</p><p class="seller">Seller: Timora<br>Customer care: Contact Timora through the website support centre</p></div>
+          <div class="right"><div class="eyebrow">Official order document</div><h1 class="doc-title">INVOICE</h1>
+            <div class="meta"><b>Invoice no.</b> ${safe(invoiceNumber)}<br><b>Invoice date</b> ${safe(date(order.created_at))}<br><b>Order date</b> ${safe(date(order.created_at))}<br><b>Order ID</b> ${safe(order.id)}</div>
+          </div>
+        </header>
+        <section class="summary-strip">
+          <div class="summary-cell"><div class="summary-label">Order status</div><div class="summary-value"><span class="status">${safe(titleCase(order.order_status))}</span></div></div>
+          <div class="summary-cell"><div class="summary-label">Payment status</div><div class="summary-value">${safe(titleCase(order.payment_status))}</div></div>
+          <div class="summary-cell"><div class="summary-label">Items / units</div><div class="summary-value">${orderItems.length} product line(s) · ${itemCount} unit(s)</div></div>
+        </section>
+        <div class="blocks">
+          <section class="panel"><h2>Bill to</h2><div class="customer">${safe(order.customer_name)}</div><p class="muted">${order.customer_email ? safe(order.customer_email) + "<br>" : ""}${order.customer_phone ? safe(order.customer_phone) + "<br>" : ""}${address || "Address not available"}</p></section>
+          <section class="panel"><h2>Ship to</h2><div class="customer">${safe(order.customer_name)}</div><p class="muted">${address || "Delivery address not available"}</p></section>
+        </div>
+        <div class="section-heading"><div class="eyebrow">Purchased items</div><span class="count">${orderItems.length} line item(s)</span></div>
+        <table><thead><tr><th>Product description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Line total</th></tr></thead>
+          <tbody>${items || '<tr><td colspan="4">Item details are unavailable for this order.</td></tr>'}</tbody></table>
+        <div class="lower">
+          <section class="shipping-panel"><h2>Delivery information</h2>
+            <p class="shipping-row"><b>Courier:</b> ${safe(order.courier_name || "Not assigned")}</p>
+            <p class="shipping-row"><b>Tracking number:</b> ${safe(order.tracking_number || "Not assigned")}</p>
+            <p class="shipping-row"><b>Shipped on:</b> ${safe(dateTime(order.shipped_at))}</p>
+            <p class="shipping-row"><b>Delivered on:</b> ${safe(dateTime(order.delivered_at))}</p>
+          </section>
+          <section class="totals"><div class="totals-title">Price summary</div>
+            <div class="line"><span>Item subtotal</span><span>${money(order.subtotal_paise)}</span></div>
+            ${Number(order.discount_paise || 0) > 0 ? `<div class="line"><span>Discount ${order.coupon_code ? "(" + safe(order.coupon_code) + ")" : ""}</span><span>−${money(Number(order.discount_paise))}</span></div>` : ""}
+            <div class="line"><span>Delivery charges</span><span>${money(order.shipping_paise)}</span></div>
+            <div class="line grand"><span>Grand total</span><span>${money(order.total_paise)}</span></div>
+          </section>
+        </div>
+        <section class="payment-panel"><h2>Payment information</h2><div class="payment-grid">
+          <div><div class="payment-label">Payment method</div><div class="payment-value">${safe(paymentMethod)}</div></div>
+          <div><div class="payment-label">Payment status</div><div class="payment-value">${safe(titleCase(order.payment_status))}</div></div>
+          <div><div class="payment-label">Payment recorded</div><div class="payment-value">${safe(dateTime(paymentRecordedAt))}</div></div>
+          <div><div class="payment-label">Transaction / reference</div><div class="payment-value">${safe(paymentReference)}</div></div>
+        </div></section>
+        <div class="note">This invoice reflects the order and payment information currently recorded by Timora. Product prices and totals are shown from the order record. Please retain this document for your records.</div>
+        <footer><div><div class="thanks">Thank you for choosing Timora.</div><div>We appreciate your trust in us.</div></div><div class="footer-right">TIMORA · Timeless style. Modern shopping.<br>Generated on ${safe(dateTime(new Date().toISOString()))}</div></footer>
+      </main><script>window.onload=()=>{window.focus();window.print()}</script></body></html>`
+
+    const win = window.open("", "_blank", "width=900,height=900")
     if (!win) {
       window.alert("Please allow pop-ups for Timora to open your printable invoice.")
       return
