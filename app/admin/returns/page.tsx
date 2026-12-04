@@ -10,7 +10,8 @@ type ReturnRow = {
   id: string; order_id: string; customer_id: string; reason: string; customer_note: string; status: string
   refund_amount_paise: number | null; refund_reference: string | null; refunded_at: string | null; refund_gateway_refund_id: string | null; refund_gateway_status: string | null; refund_requested_amount_paise: number | null; created_at: string; updated_at: string
 }
-type OrderInfo = { id: string; customer_name: string; customer_email: string; customer_phone: string; total_paise: number; order_status: string; payment_status: string; payment_provider: string | null }\ntype ReturnItemRow = { id: string; return_request_id: string; product_name: string; claimed_quantity: number; inspected_quantity: number | null; disposition: string | null; inspection_note: string | null; unit_cost_paise: number | null }
+type OrderInfo = { id: string; customer_name: string; customer_email: string; customer_phone: string; total_paise: number; order_status: string; payment_status: string; payment_provider: string | null }
+type ReturnItemRow = { id: string; return_request_id: string; product_name: string; claimed_quantity: number; inspected_quantity: number | null; disposition: string | null; inspection_note: string | null; unit_cost_paise: number | null }
 
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(Number(paise || 0) / 100)
 const reasonLabel: Record<string, string> = { damaged: "Item arrived damaged", wrong_item: "Wrong item received", missing_item: "Item or accessory missing", not_as_described: "Item differs from description", other: "Other issue" }
@@ -32,7 +33,9 @@ export default function AdminReturnsPage() {
   const [checking, setChecking] = useState(true)
   const [role, setRole] = useState("")
   const [rows, setRows] = useState<ReturnRow[]>([])
-  const [orders, setOrders] = useState<Record<string, OrderInfo>>({})\n  const [returnItems, setReturnItems] = useState<ReturnItemRow[]>([])\n  const [inspectionDrafts, setInspectionDrafts] = useState<Record<string, { disposition: string; quantity: string; note: string }>>({})
+  const [orders, setOrders] = useState<Record<string, OrderInfo>>({})
+  const [returnItems, setReturnItems] = useState<ReturnItemRow[]>([])
+  const [inspectionDrafts, setInspectionDrafts] = useState<Record<string, { disposition: string; quantity: string; note: string }>>({})
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>({})
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [refunds, setRefunds] = useState<Record<string, string>>({})
@@ -50,7 +53,11 @@ export default function AdminReturnsPage() {
       if (queryError) throw queryError
       const result = (data ?? []) as ReturnRow[]
       setRows(result)
-      const requestIds = result.map(row => row.id)\n      const { data: itemRows, error: itemError } = requestIds.length ? await supabase.from("return_request_items").select("id,return_request_id,product_name,claimed_quantity,inspected_quantity,disposition,inspection_note,unit_cost_paise").in("return_request_id", requestIds) : { data: [], error: null }\n      if (itemError) throw itemError\n      setReturnItems((itemRows ?? []) as ReturnItemRow[])\n      setInspectionDrafts(current => { const next = { ...current }; for (const item of (itemRows ?? []) as ReturnItemRow[]) if (!next[item.id]) next[item.id] = { disposition: "restock", quantity: String(item.claimed_quantity), note: "" }; return next })
+      const requestIds = result.map(row => row.id)
+      const { data: itemRows, error: itemError } = requestIds.length ? await supabase.from("return_request_items").select("id,return_request_id,product_name,claimed_quantity,inspected_quantity,disposition,inspection_note,unit_cost_paise").in("return_request_id", requestIds) : { data: [], error: null }
+      if (itemError) throw itemError
+      setReturnItems((itemRows ?? []) as ReturnItemRow[])
+      setInspectionDrafts(current => { const next = { ...current }; for (const item of (itemRows ?? []) as ReturnItemRow[]) if (!next[item.id]) next[item.id] = { disposition: "restock", quantity: String(item.claimed_quantity), note: "" }; return next })
       const { data: noteRows, error: notesError } = requestIds.length
         ? await supabase.from("return_request_staff_notes").select("return_request_id,staff_note").in("return_request_id", requestIds)
         : { data: [], error: null }
