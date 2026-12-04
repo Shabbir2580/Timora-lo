@@ -5,7 +5,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import {
-  Activity, ArrowRight, BadgePercent, Bell, Boxes, CheckCircle2, ChevronRight, ClipboardList, Clock3,
+  Activity, ArrowRight, BadgePercent, Bell, Boxes, Building2, CheckCircle2, ChevronRight, ClipboardList, Clock3,
   LayoutDashboard, LogOut, MessageSquare, Package, RefreshCw, ShieldCheck,
   ShoppingBag, Star, Users, Wallet, AlertTriangle, ExternalLink, Sparkles,
 } from "lucide-react"
@@ -391,6 +391,7 @@ export default function AdminDashboardPage() {
     { title: "Reviews & ratings", desc: "Review submissions and moderation", href: "/admin/reviews", icon: Star, adminOnly: false, tag: "Moderation" },
     { title: "Coupons & offers", desc: "Discounts, expiry dates and usage limits", href: "/admin/coupons", icon: BadgePercent, adminOnly: true, tag: `${metrics.coupons} coupons` },
     { title: "Employee access", desc: "Authorize staff and manage roles", href: "/admin/employees", icon: Users, adminOnly: true, tag: `${metrics.employees} employees` },
+    { title: "Store & invoice settings", desc: "Seller identity, customer support and invoice details", href: "/admin/settings", icon: Building2, adminOnly: true, tag: "Store profile" },
     { title: "Assigned work", desc: "Assign tasks and track employee progress", href: "/admin/tasks", icon: ClipboardList, adminOnly: false, tag: "Task board", adsOnly: false },
     { title: "Advertising & featured products", desc: "Campaigns, featured products and advertising creatives", href: "/admin/advertising", icon: Activity, adminOnly: false, tag: "Growth Studio", adsOnly: true },
     { title: "Instagram marketing studio", desc: "Plan captions, creative assets and publishing calendar", href: "/admin/marketing", icon: Sparkles, adminOnly: false, marketingOnly: true },
