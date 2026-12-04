@@ -134,7 +134,23 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
     const orderItems = invoiceItems
     const itemCount = orderItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
     const itemSubtotal = orderItems.reduce((sum, item) => sum + Number(item.line_total_paise || 0), 0)
-    const hasItemMismatch = !itemLoadError && Math.abs(itemSubtotal - Number(order.subtotal_paise || 0)) > 1
+    const hasInvalidItemLines = orderItems.some((item) => {
+      const quantity = Number(item.quantity)
+      const unitPrice = Number(item.unit_price_paise)
+      const lineTotal = Number(item.line_total_paise)
+      return !Number.isSafeInteger(quantity) || quantity < 1
+        || !Number.isSafeInteger(unitPrice) || unitPrice < 0
+        || !Number.isSafeInteger(lineTotal) || lineTotal < 0
+        || unitPrice * quantity !== lineTotal
+    })
+    const hasItemMismatch = !itemLoadError && (
+      Math.abs(itemSubtotal - Number(order.subtotal_paise || 0)) > 1
+      || hasInvalidItemLines
+    )
+    const expectedGrandTotal = Number(order.subtotal_paise || 0)
+      + Number(order.shipping_paise || 0)
+      - Number(order.discount_paise || 0)
+    const hasGrandTotalMismatch = Math.abs(expectedGrandTotal - Number(order.total_paise || 0)) > 1
     const items = orderItems.map((item, index) => `
       <tr>
         <td class="product-cell">
@@ -229,7 +245,8 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
         <div class="section-heading"><div class="eyebrow">Purchased items</div><span class="count">${orderItems.length} line item(s)</span></div>
         <table><thead><tr><th>Product description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Line total</th></tr></thead>
           <tbody>${items || `<tr><td colspan="4">${itemLoadError ? "Product details could not be loaded: " + safe(itemLoadError) : "No product line items are currently linked to this order. Do not use this invoice as a complete itemised record until the order is reviewed."}</td></tr>`}</tbody></table>
-        ${hasItemMismatch ? `<div class="note">The available item lines total ${money(itemSubtotal)}, but the order record stores an item subtotal of ${money(order.subtotal_paise)}. ${orderItems.length === 0 ? "No item rows are linked to this order." : "The item lines do not reconcile."} Please review this order before using the invoice for accounting.</div>` : ""}
+        ${hasItemMismatch ? `<div class="note">The item records do not reconcile with the recorded item subtotal of ${money(order.subtotal_paise)}. Available line totals: ${money(itemSubtotal)}. ${hasInvalidItemLines ? "At least one product line has an invalid quantity, unit price or line total. " : ""}${orderItems.length === 0 ? "No item rows are linked to this order. " : ""}Please review this order before using the invoice for accounting.</div>` : ""}
+        ${hasGrandTotalMismatch ? `<div class="note">The recorded grand total (${money(order.total_paise)}) does not equal subtotal plus delivery charges minus discount (${money(expectedGrandTotal)}). Review the order's financial totals before accounting.</div>` : ""}
         ${itemLoadError ? `<div class="note">Item records could not be refreshed from the database: ${safe(itemLoadError)}. ${orderItems.length ? "The available order item snapshot is shown instead." : "This invoice is incomplete until item records can be loaded."}</div>` : ""}
         ${profileLoadError ? `<div class="note">Store profile could not be loaded. Default Timora seller details are shown.</div>` : ""}
         <div class="lower">
