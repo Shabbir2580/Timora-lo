@@ -430,6 +430,7 @@ export default function CustomerOrdersPage() {
                           <Package className="size-4 text-[#d4af37]" />
                           Items ordered
                         </h2>
+                        {!(order.order_items ?? []).length && Number(order.subtotal_paise || 0) > 0 ? <p className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-3 text-xs leading-5 text-amber-100">Product details are currently unavailable for this order. Your recorded item subtotal is {formatPrice(order.subtotal_paise)}. Contact Timora support if you need an itemised copy.</p> : null}
                         <div className="mt-3 space-y-3">
                           {(order.order_items ?? []).map((item) => (
                             <div key={item.id} className="flex items-start justify-between gap-4 border-b border-white/[0.06] pb-3 last:border-0">
