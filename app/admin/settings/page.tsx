@@ -99,6 +99,10 @@ export default function AdminSettingsPage() {
     if (cleaned.support_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned.support_email)) {
       setError("Enter a valid support email address."); setSaving(false); return
     }
+    const normalizedGstin = cleaned.gstin.toUpperCase()
+    if (normalizedGstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(normalizedGstin)) {
+      setError("Enter a GSTIN in the standard 15-character format, or leave it blank."); setSaving(false); return
+    }
     try {
       const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
@@ -107,7 +111,7 @@ export default function AdminSettingsPage() {
         id: 1,
         business_name: cleaned.business_name,
         business_address: cleaned.business_address || null,
-        gstin: cleaned.gstin.toUpperCase() || null,
+        gstin: normalizedGstin || null,
         support_email: cleaned.support_email || null,
         support_phone: cleaned.support_phone || null,
         return_policy: cleaned.return_policy || null,
