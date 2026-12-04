@@ -5,7 +5,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import {
-  Activity, ArrowRight, BadgePercent, Boxes, CheckCircle2, ChevronRight, ClipboardList, Clock3,
+  Activity, ArrowRight, BadgePercent, Bell, Boxes, CheckCircle2, ChevronRight, ClipboardList, Clock3,
   LayoutDashboard, LogOut, MessageSquare, Package, RefreshCw, ShieldCheck,
   ShoppingBag, Star, Users, Wallet, AlertTriangle, ExternalLink, Sparkles,
 } from "lucide-react"
@@ -65,12 +65,24 @@ export default function AdminDashboardPage() {
   })
   const [salesTrend, setSalesTrend] = useState<{ label: string; revenue: number }[]>([])
   const [myTasks, setMyTasks] = useState<{ id: string; title: string; description: string | null; status: "todo" | "in_progress" | "submitted" | "needs_changes" | "done"; priority: "low" | "normal" | "high"; due_date: string | null; created_at: string; submitted_at?: string | null; review_note?: string | null }[]>([])
+  const [staffNotifications, setStaffNotifications] = useState<{ id: string; title: string; message: string; href: string; created_at: string; read_at: string | null }[]>([])
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0)
 
   const loadDashboard = useCallback(async (currentRole: Role, allowSalesAnalytics = false) => {
     setLoading(true)
     setError("")
     try {
       const supabase = createClient()
+      const { data: { user: currentUser }, error: currentUserError } = await supabase.auth.getUser()
+      if (currentUserError || !currentUser) throw currentUserError || new Error("Your staff session has expired.")
+      const [notificationRows, unreadNotifications] = await Promise.all([
+        supabase.from("customer_notifications").select("id,title,message,href,created_at,read_at").eq("customer_id", currentUser.id).order("created_at", { ascending: false }).limit(5),
+        supabase.from("customer_notifications").select("id", { count: "exact", head: true }).eq("customer_id", currentUser.id).is("read_at", null),
+      ])
+      if (notificationRows.error) throw notificationRows.error
+      if (unreadNotifications.error) throw unreadNotifications.error
+      setStaffNotifications((notificationRows.data ?? []) as typeof staffNotifications)
+      setUnreadNotificationCount(unreadNotifications.count ?? 0)
       // Keep dashboard order counts and inventory accurate by releasing stock
       // held by expired unpaid orders whenever authorized staff opens the dashboard.
       // Expiry is best-effort: an unavailable housekeeping RPC must not hide the dashboard.
@@ -203,7 +215,10 @@ export default function AdminDashboardPage() {
 
       if (currentRole === "employee") {
         // A task-table/migration issue should not break the rest of the employee dashboard.
-        const { data: taskRows, error: taskError } = await supabase.from("employee_tasks").select("id,title,description,status,priority,due_date,created_at,submitted_at,review_note").order("created_at", { ascending: false })
+        const today = new Date()
+        const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+        const todayStart = new Date(`${todayKey}T00:00:00`).toISOString()
+        const { data: taskRows, error: taskError } = await supabase.from("employee_tasks").select("id,title,description,status,priority,due_date,created_at,submitted_at,review_note").or(`status.neq.done,due_date.eq.${todayKey},created_at.gte.${todayStart}`).order("created_at", { ascending: false })
         if (taskError) {
           console.error("Could not load employee tasks:", taskError)
           setMyTasks([])
@@ -364,7 +379,7 @@ export default function AdminDashboardPage() {
         <header className="sticky top-0 z-20 border-b border-white/[0.07] bg-[#090a0b]/90 backdrop-blur-xl">
           <div className="mx-auto flex min-h-[76px] max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-7 lg:px-10">
             <div className="flex items-center gap-3"><div className="grid size-10 place-items-center rounded-xl border border-white/10 bg-white/[0.03] xl:hidden"><span className="font-serif text-lg text-[#d9b65d]">T</span></div><div><p className="text-xs text-white/35">Timora / Workspace</p><h1 className="mt-0.5 text-lg font-semibold tracking-tight sm:text-xl">{role === "admin" ? "Business overview" : "Team workspace"}</h1></div></div>
-            <div className="flex items-center gap-2 sm:gap-3"><span className="hidden rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-1.5 text-[11px] text-emerald-200 sm:inline-flex"><span className="mr-2 mt-1 size-1.5 rounded-full bg-emerald-300" />Workspace active</span><button onClick={() => role && void loadDashboard(role, role === "admin" || canViewSalesAnalytics)} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 px-3 text-xs text-white/65 transition hover:border-[#d9b65d]/40 hover:text-white disabled:opacity-50"><RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /><span className="hidden sm:inline">Refresh</span></button><button onClick={signOut} aria-label="Sign out" className="grid size-10 place-items-center rounded-xl border border-white/10 text-white/60 hover:text-white xl:hidden"><LogOut className="size-4" /></button><div className="hidden size-10 place-items-center rounded-full border border-[#d9b65d]/30 bg-[#d9b65d]/10 text-sm font-semibold text-[#e8d39b] sm:grid">{role === "admin" ? "A" : "E"}</div></div>
+            <div className="flex items-center gap-2 sm:gap-3"><Link href="/notifications" className="relative inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#d9b65d]/25 px-3 text-xs text-[#e4cc8d] hover:bg-[#d9b65d]/10"><Bell className="size-4"/><span className="hidden sm:inline">Notifications</span>{unreadNotificationCount > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-[#d9b65d] px-1.5 py-0.5 text-[10px] font-bold text-black">{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</span>}</Link><span className="hidden rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-1.5 text-[11px] text-emerald-200 sm:inline-flex"><span className="mr-2 mt-1 size-1.5 rounded-full bg-emerald-300" />Workspace active</span><button onClick={() => role && void loadDashboard(role, role === "admin" || canViewSalesAnalytics)} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 px-3 text-xs text-white/65 transition hover:border-[#d9b65d]/40 hover:text-white disabled:opacity-50"><RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /><span className="hidden sm:inline">Refresh</span></button><button onClick={signOut} aria-label="Sign out" className="grid size-10 place-items-center rounded-xl border border-white/10 text-white/60 hover:text-white xl:hidden"><LogOut className="size-4" /></button><div className="hidden size-10 place-items-center rounded-full border border-[#d9b65d]/30 bg-[#d9b65d]/10 text-sm font-semibold text-[#e8d39b] sm:grid">{role === "admin" ? "A" : "E"}</div></div>
           </div>
         </header>
 
@@ -375,6 +390,11 @@ export default function AdminDashboardPage() {
           </section>
 
           {error && <div role="alert" className="mt-5 flex items-start gap-3 rounded-xl border border-red-300/20 bg-red-300/[0.07] p-4 text-sm text-red-200"><AlertTriangle className="mt-0.5 size-4 shrink-0" /><span>{error}</span></div>}
+
+          <section className="mt-5 rounded-2xl border border-[#d9b65d]/15 bg-[#101112] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 text-sm font-semibold"><Bell className="size-4 text-[#d9b65d]"/>Recent notifications</h2><p className="mt-1 text-xs text-white/40">{unreadNotificationCount} unread update(s)</p></div><Link href="/notifications" className="text-xs font-medium text-[#e4cc8d] hover:text-white">View all</Link></div>
+            {staffNotifications.length ? <div className="mt-3 space-y-2">{staffNotifications.slice(0,4).map((item)=><Link key={item.id} href={item.href?.startsWith("/") && !item.href.startsWith("//") ? item.href : "/notifications"} className={`block rounded-xl border p-3 ${item.read_at ? "border-white/[0.07] bg-black/10" : "border-[#d9b65d]/20 bg-[#d9b65d]/[0.045]"}`}><div className="flex items-start justify-between gap-3"><p className="text-xs font-semibold">{item.title}</p>{!item.read_at && <span className="mt-1 size-2 shrink-0 rounded-full bg-[#d9b65d]"/>}</div><p className="mt-1 text-xs text-white/45">{item.message}</p></Link>)}</div> : <p className="mt-3 rounded-xl border border-dashed border-white/10 p-4 text-center text-xs text-white/40">No notifications yet. New task assignments and updates will appear here.</p>}
+          </section>
 
           {role === "employee" && <section className="mt-5 rounded-2xl border border-[#d9b65d]/20 bg-[#101112] p-5 sm:p-6">
 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d9b65d]">Your assignments</p><h2 className="mt-2 text-xl font-semibold">My work queue</h2><p className="mt-1 text-xs text-white/40">Tasks assigned to your account.</p></div><Link href="/admin/tasks" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#d9b65d]/25 px-4 text-xs text-[#e4cc8d]">Open task board <ArrowRight className="size-3.5"/></Link></div>
