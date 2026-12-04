@@ -309,9 +309,9 @@ export default function AdminDashboardPage() {
     if (!role) return
     let active = true
     let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null = null
+    const supabase = createClient()
 
     async function subscribeToStaffNotifications() {
-      const supabase = createClient()
       const { data: { user }, error } = await supabase.auth.getUser()
       if (error || !user || !active) return
 
@@ -338,7 +338,7 @@ export default function AdminDashboardPage() {
     void subscribeToStaffNotifications()
     return () => {
       active = false
-      if (channel) void createClient().removeChannel(channel)
+      if (channel) void supabase.removeChannel(channel)
     }
   }, [role])
 
