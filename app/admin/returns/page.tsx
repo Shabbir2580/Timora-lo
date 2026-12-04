@@ -136,6 +136,7 @@ export default function AdminReturnsPage() {
     if (!draft || !Number.isInteger(quantity) || quantity < 0 || quantity > item.claimed_quantity) { setError("Enter a valid inspected quantity."); return }
     if (draft.disposition === "not_received" && quantity !== 0) { setError("Set quantity to zero for items not received."); return }
     if (draft.disposition === "restock" && quantity < 1) { setError("Restock requires at least one received unit."); return }
+    if (draft.disposition === "restock" && !window.confirm(`Add ${quantity} inspected unit(s) of ${item.product_name} back to sellable stock?`)) return
     setWorking(item.return_request_id); setError(""); setNotice("")
     try {
       const { data, error: rpcError } = await createClient().rpc("admin_inspect_return_item", {
@@ -154,6 +155,7 @@ export default function AdminReturnsPage() {
     if (role !== "admin" || item.disposition !== "quarantine") return
     const remaining = Math.max(0, (item.inspected_quantity ?? 0) - item.quarantine_released_quantity)
     if (!remaining) return
+    if (!window.confirm(`Release ${remaining} quarantined unit(s) of ${item.product_name} to sellable stock? This will increase available inventory.`)) return
     setWorking(item.return_request_id); setError(""); setNotice("")
     try {
       const { data, error: rpcError } = await createClient().rpc("admin_release_quarantined_return_item", {
