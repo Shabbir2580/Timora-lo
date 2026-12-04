@@ -59,7 +59,7 @@ const dateTime = (value?: string | null) => value
 
 const titleCase = (value?: string | null) => (value || "Not available")
   .replace(/_/g, " ")
-  .replace(/\\b\\w/g, (letter) => letter.toUpperCase())
+  .replace(/\b\w/g, (letter) => letter.toUpperCase())
 
 export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; admin?: boolean }) {
   function printInvoice() {
