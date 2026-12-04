@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client"
 
 type InvoiceItem = {
   id?: string
+  order_id?: string
   product_name: string
   quantity: number
   unit_price_paise: number
@@ -76,6 +77,19 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
     }
     win.document.write("<!doctype html><title>Preparing Timora invoice</title><p>Preparing your invoice...</p>")
 
+    const supabase = createClient()
+    let invoiceItems = Array.isArray(order.order_items) ? order.order_items : []
+    let itemLoadError = ""
+    // Verify item rows against the order ID before printing to avoid a misleading zero-item invoice.
+    if (invoiceItems.length === 0) {
+      const { data: fetchedItems, error: fetchedItemsError } = await supabase
+        .from("order_items")
+        .select("id,order_id,product_name,product_slug,quantity,unit_price_paise,line_total_paise,variant")
+        .eq("order_id", order.id)
+        .order("id", { ascending: true })
+      if (fetchedItemsError) itemLoadError = fetchedItemsError.message
+      else invoiceItems = (fetchedItems ?? []) as InvoiceItem[]
+    }
     const { data: storeProfile } = await createClient()
       .from("store_profile_settings")
       .select("business_name,business_address,gstin,support_email,support_phone,return_policy,invoice_prefix")
@@ -90,8 +104,10 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
       storeProfile?.support_phone ? `Phone: ${safe(storeProfile.support_phone)}` : "",
     ].filter(Boolean).join("<br>")
     const invoiceNumber = `${safe(invoicePrefix)}-${new Date(order.created_at).getFullYear()}-${order.id.replace(/-/g, "").slice(0, 10).toUpperCase()}`
-    const orderItems = order.order_items ?? []
+    const orderItems = invoiceItems
     const itemCount = orderItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+    const itemSubtotal = orderItems.reduce((sum, item) => sum + Number(item.line_total_paise || 0), 0)
+    const hasItemMismatch = orderItems.length > 0 && Math.abs(itemSubtotal - Number(order.subtotal_paise || 0)) > 1
     const items = orderItems.map((item, index) => `
       <tr>
         <td class="product-cell">
@@ -177,7 +193,7 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
         <section class="summary-strip">
           <div class="summary-cell"><div class="summary-label">Order status</div><div class="summary-value"><span class="status">${safe(titleCase(order.order_status))}</span></div></div>
           <div class="summary-cell"><div class="summary-label">Payment status</div><div class="summary-value">${safe(titleCase(order.payment_status))}</div></div>
-          <div class="summary-cell"><div class="summary-label">Items / units</div><div class="summary-value">${orderItems.length} product line(s) · ${itemCount} unit(s)</div></div>
+          <div class="summary-cell"><div class="summary-label">Items / units</div><div class="summary-value">${orderItems.length ? `${orderItems.length} product line(s) · ${itemCount} unit(s)` : "Details unavailable"}</div></div>
         </section>
         <div class="blocks">
           <section class="panel"><h2>Bill to</h2><div class="customer">${safe(order.customer_name)}</div><p class="muted">${order.customer_email ? safe(order.customer_email) + "<br>" : ""}${order.customer_phone ? safe(order.customer_phone) + "<br>" : ""}${address || "Address not available"}</p></section>
@@ -185,7 +201,8 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
         </div>
         <div class="section-heading"><div class="eyebrow">Purchased items</div><span class="count">${orderItems.length} line item(s)</span></div>
         <table><thead><tr><th>Product description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Line total</th></tr></thead>
-          <tbody>${items || '<tr><td colspan="4">Item details are unavailable for this order.</td></tr>'}</tbody></table>
+          <tbody>${items || `<tr><td colspan="4">${itemLoadError ? "Product details could not be loaded: " + safe(itemLoadError) : "No product line items are currently linked to this order. Do not use this invoice as a complete itemised record until the order is reviewed."}</td></tr>`}</tbody></table>
+        ${hasItemMismatch ? `<div class="note">Order item totals (${money(itemSubtotal)}) do not match the stored item subtotal (${money(order.subtotal_paise)}). Please review this order before using the invoice for accounting.</div>` : ""}
         <div class="lower">
           <section class="shipping-panel"><h2>Delivery information</h2>
             <p class="shipping-row"><b>Courier:</b> ${safe(order.courier_name || "Not assigned")}</p>
