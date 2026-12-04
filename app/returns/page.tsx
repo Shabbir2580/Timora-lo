@@ -7,6 +7,7 @@ import { ArrowLeft, CheckCircle2, Clock3, MessageCircle, Package, RotateCcw } fr
 import { createClient } from "@/lib/supabase/client"
 
 type EligibleOrder = { id: string; created_at: string; delivered_at: string | null; order_status: string; total_paise: number }
+type OrderItem = { id: string; order_id: string; product_name: string; variant: string; quantity: number }
 type RequestRow = { id: string; order_id: string; reason: string; customer_note: string; status: string; refund_amount_paise: number | null; refunded_at: string | null; refund_gateway_status: string | null; created_at: string }
 
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(Number(paise || 0) / 100)
@@ -24,6 +25,8 @@ export default function ReturnsPage() {
   const router = useRouter()
   const [orders, setOrders] = useState<EligibleOrder[]>([])
   const [requests, setRequests] = useState<RequestRow[]>([])
+  const [orderItems, setOrderItems] = useState<OrderItem[]>([])
+  const [selectedItems, setSelectedItems] = useState<Record<string, number>>({})
   const [selectedOrder, setSelectedOrder] = useState("")
   const [reason, setReason] = useState("damaged")
   const [note, setNote] = useState("")
@@ -61,7 +64,7 @@ export default function ReturnsPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setNotice("")
-    if (!selectedOrder) { setError("Choose an eligible delivered order."); return }
+    if (!selectedOrder) { setError("Choose an eligible delivered order."); return }\n    const requestedItems = orderItems.filter(item => item.order_id === selectedOrder && (selectedItems[item.id] ?? 0) > 0)\n    if (!requestedItems.length) { setError("Select at least one product and quantity to return."); return }\n    if (requestedItems.some(item => (selectedItems[item.id] ?? 0) > item.quantity)) { setError("Return quantity cannot exceed the purchased quantity."); return }
     setSaving(true)
     try {
       const supabase = createClient()
@@ -86,14 +89,14 @@ export default function ReturnsPage() {
 
   return <main className="min-h-screen bg-[#0b0b0a] px-4 py-8 text-[#f5f1e8] sm:px-6 sm:py-10"><div className="mx-auto max-w-4xl">
     <Link href="/account" className="inline-flex min-h-10 items-center gap-2 text-sm text-white/60 hover:text-[#e3ca96]"><ArrowLeft className="size-4"/> My account</Link>
-    <header className="mt-6"><p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#c9a96e]">After your purchase</p><h1 className="mt-2 text-3xl font-semibold sm:text-4xl">Returns & customer care</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-white/50">Request help for a delivered order and follow the review status here. Submitting a request does not automatically approve a return or refund.</p></header>
+    <header className="mt-6"><p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#c9a96e]">After your purchase</p><h1 className="mt-2 text-3xl font-semibold sm:text-4xl">Returns & customer care</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-white/50">Request help for a delivered order and follow the review status here. Submitting a request does not automatically approve a return or refund. Select the exact products and quantities; returned goods are inspected before any stock is restored.</p></header>
     {error && <p role="alert" className="mt-5 rounded-xl border border-red-300/20 bg-red-300/5 p-4 text-sm text-red-200">{error}</p>}
     {notice && <p role="status" className="mt-5 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-4 text-sm text-emerald-200">{notice}</p>}
     {loading ? <div className="mt-6 rounded-2xl border border-white/10 p-8 text-center text-sm text-white/50">Loading eligible orders…</div> : <div className="mt-6 grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
       <section className="rounded-2xl border border-[#c9a96e]/25 bg-[#15140f] p-5 sm:p-6"><h2 className="flex items-center gap-2 text-lg font-semibold"><RotateCcw className="size-5 text-[#c9a96e]"/> Request a return</h2><p className="mt-2 text-xs leading-5 text-white/45">Delivered orders appear below. Timora support will confirm eligibility, pickup and refund options according to the published store policy.</p>
         {availableOrders.length ? <form onSubmit={submit} className="mt-5 space-y-4">
           <label className="block text-xs text-white/60">Delivered order<select value={selectedOrder} onChange={e=>setSelectedOrder(e.target.value)} required className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-[#0b0b0a] px-3 text-sm text-white outline-none focus:border-[#c9a96e]">{availableOrders.map(order=><option key={order.id} value={order.id}>#{order.id.slice(0,8).toUpperCase()} · {money(order.total_paise)} · {order.delivered_at ? date(order.delivered_at) : "Delivered date unavailable"}</option>)}</select></label>
-          <label className="block text-xs text-white/60">Reason<select value={reason} onChange={e=>setReason(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-[#0b0b0a] px-3 text-sm text-white outline-none focus:border-[#c9a96e]">{reasons.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+          <div className="space-y-3 rounded-xl border border-white/10 p-3"><p className="text-xs font-semibold text-white/70">Products and quantities to return</p>{orderItems.filter(item => item.order_id === selectedOrder).map(item=><div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-white/5 pb-3 last:border-0 last:pb-0"><div className="min-w-0 flex-1"><p className="text-sm text-white">{item.product_name}</p><p className="text-xs text-white/40">{item.variant || "Standard"} · Purchased: {item.quantity}</p></div><label className="text-xs text-white/50">Qty<input type="number" min="0" max={item.quantity} step="1" value={selectedItems[item.id] ?? 0} onChange={e=>setSelectedItems(current=>({...current,[item.id]:Math.max(0,Math.min(item.quantity,Number(e.target.value)||0))}))} className="mt-1 w-20 rounded-lg border border-white/10 bg-[#0b0b0a] px-2 py-2 text-sm text-white"/></label></div>)}</div>\n          <label className="block text-xs text-white/60">Reason<select value={reason} onChange={e=>setReason(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-white/10 bg-[#0b0b0a] px-3 text-sm text-white outline-none focus:border-[#c9a96e]">{reasons.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
           <label className="block text-xs text-white/60">Explain the issue (optional)<textarea value={note} onChange={e=>setNote(e.target.value)} maxLength={1500} rows={4} placeholder="Tell us what happened. Please don't include payment passwords or OTPs." className="mt-2 w-full rounded-xl border border-white/10 bg-[#0b0b0a] px-3 py-3 text-sm text-white outline-none focus:border-[#c9a96e]"/></label>
           {selected && <p className="rounded-xl border border-white/10 p-3 text-xs text-white/45">Selected order placed {date(selected.created_at)}. Return request will be linked to this order.</p>}
           <button disabled={saving || !selectedOrder} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#c9a96e] px-5 text-sm font-semibold text-[#17130c] disabled:opacity-50">{saving ? "Submitting…" : "Submit return request"}<CheckCircle2 className="size-4"/></button>
