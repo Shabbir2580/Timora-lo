@@ -33,6 +33,9 @@ type CustomerOrder = {
   id: string
   customer_id: string
   customer_name: string
+  customer_email?: string | null
+  customer_phone?: string | null
+  payment_reference?: string | null
   address: string
   landmark: string | null
   city: string
@@ -184,7 +187,7 @@ export default function CustomerOrdersPage() {
         const { data, error: ordersError } = await supabase
           .from("orders")
           .select(
-            "id,customer_id,customer_name,address,landmark,city,state,pincode,subtotal_paise,shipping_paise,discount_paise,coupon_code,total_paise,order_status,payment_status,payment_provider,payment_verified_at,cod_collected_at,tracking_number,courier_name,shipped_at,delivered_at,cod_rejection_reason,created_at,updated_at",
+            "id,customer_id,customer_name,customer_email,customer_phone,payment_reference,address,landmark,city,state,pincode,subtotal_paise,shipping_paise,discount_paise,coupon_code,total_paise,order_status,payment_status,payment_provider,payment_verified_at,cod_collected_at,tracking_number,courier_name,shipped_at,delivered_at,cod_rejection_reason,created_at,updated_at",
           )
           .eq("customer_id", user.id)
           .order("created_at", { ascending: false })
