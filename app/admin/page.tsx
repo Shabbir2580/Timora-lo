@@ -217,8 +217,10 @@ export default function AdminDashboardPage() {
         // A task-table/migration issue should not break the rest of the employee dashboard.
         const today = new Date()
         const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
-        const todayStart = new Date(`${todayKey}T00:00:00`).toISOString()
-        const { data: taskRows, error: taskError } = await supabase.from("employee_tasks").select("id,title,description,status,priority,due_date,created_at,submitted_at,review_note").or(`status.neq.done,due_date.eq.${todayKey},created_at.gte.${todayStart}`).order("created_at", { ascending: false })
+        const todayStart = new Date(`${todayKey}T00:00:00`)
+        const tomorrow = new Date(todayStart)
+        tomorrow.setDate(tomorrow.getDate() + 1)
+        const { data: taskRows, error: taskError } = await supabase.from("employee_tasks").select("id,title,description,status,priority,due_date,created_at,submitted_at,review_note").or(`status.neq.done,due_date.eq.${todayKey},and(created_at.gte.${todayStart.toISOString()},created_at.lt.${tomorrow.toISOString()})`).order("created_at", { ascending: false })
         if (taskError) {
           console.error("Could not load employee tasks:", taskError)
           setMyTasks([])
