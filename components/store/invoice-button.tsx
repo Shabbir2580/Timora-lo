@@ -1,6 +1,7 @@
 "use client"
 
 import { FileText } from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
 
 type InvoiceItem = {
   id?: string
@@ -62,13 +63,26 @@ const titleCase = (value?: string | null) => (value || "Not available")
   .replace(/\b\w/g, (letter) => letter.toUpperCase())
 
 export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; admin?: boolean }) {
-  function printInvoice() {
+  async function printInvoice() {
     if (order.order_status === "pending_payment" || order.order_status === "cancelled") {
       window.alert("An invoice is available after the order is confirmed. Pending or cancelled orders cannot be invoiced.")
       return
     }
 
-    const invoiceNumber = `TM-${new Date(order.created_at).getFullYear()}-${order.id.replace(/-/g, "").slice(0, 10).toUpperCase()}`
+    const { data: storeProfile } = await createClient()
+      .from("store_profile_settings")
+      .select("business_name,business_address,gstin,support_email,support_phone,return_policy,invoice_prefix")
+      .eq("id", 1)
+      .maybeSingle()
+    const businessName = storeProfile?.business_name || "Timora"
+    const invoicePrefix = storeProfile?.invoice_prefix || "TM"
+    const sellerDetails = [
+      storeProfile?.business_address ? safe(storeProfile.business_address) : "",
+      storeProfile?.gstin ? `GSTIN: ${safe(storeProfile.gstin)}` : "",
+      storeProfile?.support_email ? `Email: ${safe(storeProfile.support_email)}` : "",
+      storeProfile?.support_phone ? `Phone: ${safe(storeProfile.support_phone)}` : "",
+    ].filter(Boolean).join("<br>")
+    const invoiceNumber = `${safe(invoicePrefix)}-${new Date(order.created_at).getFullYear()}-${order.id.replace(/-/g, "").slice(0, 10).toUpperCase()}`
     const orderItems = order.order_items ?? []
     const itemCount = orderItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
     const items = orderItems.map((item, index) => `
@@ -148,7 +162,7 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
         @media print{body{padding:0;background:#fff}.sheet{max-width:none;min-height:0;padding:0;box-shadow:none}.topline{margin:0 0 25px}@page{size:A4;margin:14mm}}
       </style></head><body><main class="sheet"><div class="topline"></div>
         <header>
-          <div><p class="brand-mark">TIMORA</p><p class="tagline">Timeless style. Modern shopping.</p><p class="seller">Seller: Timora<br>Customer care: Contact Timora through the website support centre</p></div>
+          <div><p class="brand-mark">${safe(businessName).toUpperCase()}</p><p class="tagline">Timeless style. Modern shopping.</p><p class="seller">Seller: ${safe(businessName)}${sellerDetails ? `<br>${sellerDetails}` : "<br>Customer care: Contact Timora through the website support centre"}</p></div>
           <div class="right"><div class="eyebrow">Official order document</div><h1 class="doc-title">INVOICE</h1>
             <div class="meta"><b>Invoice no.</b> ${safe(invoiceNumber)}<br><b>Invoice date</b> ${safe(date(order.created_at))}<br><b>Order date</b> ${safe(date(order.created_at))}<br><b>Order ID</b> ${safe(order.id)}</div>
           </div>
@@ -185,8 +199,8 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
           <div><div class="payment-label">Payment recorded</div><div class="payment-value">${safe(dateTime(paymentRecordedAt))}</div></div>
           <div><div class="payment-label">Transaction / reference</div><div class="payment-value">${safe(paymentReference)}</div></div>
         </div></section>
-        <div class="note">This invoice reflects the order and payment information currently recorded by Timora. Product prices and totals are shown from the order record. Please retain this document for your records.</div>
-        <footer><div><div class="thanks">Thank you for choosing Timora.</div><div>We appreciate your trust in us.</div></div><div class="footer-right">TIMORA · Timeless style. Modern shopping.<br>Generated on ${safe(dateTime(new Date().toISOString()))}</div></footer>
+        <div class="note">This invoice reflects the order and payment information currently recorded by ${safe(businessName)}. Product prices and totals are shown from the order record. ${storeProfile?.return_policy ? safe(storeProfile.return_policy) : "Please retain this document for your records."}</div>
+        <footer><div><div class="thanks">Thank you for choosing Timora.</div><div>We appreciate your trust in us.</div></div><div class="footer-right">${safe(businessName).toUpperCase()} · Timeless style. Modern shopping.<br>Generated on ${safe(dateTime(new Date().toISOString()))}</div></footer>
       </main><script>window.onload=()=>{window.focus();window.print()}</script></body></html>`
 
     const win = window.open("", "_blank", "width=900,height=900")
