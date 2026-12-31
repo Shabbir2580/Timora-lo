@@ -131,3 +131,8 @@ This roadmap tracks source changes separately from live verification. No item is
 - Hindi/English preference covers navigation and selected shopping-bag labels, not full website translation.
 - Saved-cart recovery prompt is local to the browser; no contact collection, outbound email/SMS, or cross-device recovery. Consent and delivery infrastructure remain needed for messaging.
 - All changes require new CI and live functional verification. Migration has not been applied to production.
+
+## Consolidated UX maintenance — 31 December 2026
+- One main-branch changeset for responsive navigation, catalogue loading/empty/error separation, retry handling, accessible search and native quick-view dialog, partial Hindi labels, saved-cart reminder placement, and supplier/seller empty states.
+- No schema, payment, stock or deployment-settings changes. Vercel Git integration builds from main; no extra manual deployment or preview is needed.
+- Verify on 320px, 375px, tablet and desktop: navigation, real cart badge, search via keyboard and touch, Escape from quick view, focus restoration, same-tab product links, catalogue retry, seller and supplier error/empty states. Hindi remains partial. Database-dependent end-to-end checks require an available Supabase project.

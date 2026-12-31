@@ -28,6 +28,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
   const [loading, setLoading] = useState(false)
   const [searchError, setSearchError] = useState(false)
   const [popularCategories, setPopularCategories] = useState<string[]>([])
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false)
   const router = useRouter()
   const containerRef = useRef<HTMLDivElement>(null)
   const suggestionsId = useId()
@@ -36,6 +37,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
     setQuery(initialQuery)
   }, [initialQuery])
   useEffect(() => {
+    if (!open || categoriesLoaded) return
     let active = true
     async function loadPopularCategories() {
       try {
@@ -59,7 +61,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
           .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
           .slice(0, 5)
           .map(([category]) => category)
-        if (active) setPopularCategories(categories)
+        if (active) { setPopularCategories(categories); setCategoriesLoaded(true) }
       } catch (error) {
         console.error("Could not load live search categories:", error)
         if (active) setPopularCategories([])
@@ -67,7 +69,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
     }
     void loadPopularCategories()
     return () => { active = false }
-  }, [])
+  }, [open, categoriesLoaded])
 
 
   useEffect(() => {
@@ -106,9 +108,10 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
     if (!open) return
 
     let active = true
+    setLoading(true)
+    setSearchError(false)
+    setMatches([])
     const timer = window.setTimeout(async () => {
-      setLoading(true)
-      setSearchError(false)
       try {
         const supabase = createClient()
         const term = query.trim()
@@ -160,7 +163,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
       } finally {
         if (active) setLoading(false)
       }
-    }, 180)
+    }, 350)
 
     return () => {
       active = false
@@ -183,7 +186,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
   }
 
   return (
-    <div ref={containerRef} className={cn("relative", className)}>
+    <div ref={containerRef} className={cn("relative", className)} onBlur={(event)=>{if(event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))setOpen(false)}}>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -197,17 +200,17 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
             ? "border-[#d4af37]/30 bg-[#11110f]/95 text-[#f5f1e8] shadow-[0_4px_18px_rgba(0,0,0,0.16)] focus-within:border-[#d4af37] focus-within:bg-[#15140f] focus-within:ring-[#d4af37]/20"
             : "border-input bg-card focus-within:border-ring focus-within:ring-ring/30"
         )}>
-          <Search className={cn("size-4 shrink-0", luxury ? "text-white/45" : "text-muted-foreground")} aria-hidden />
+          <button type="submit" aria-label="Submit search" disabled={!query.trim()} className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground disabled:opacity-60"><Search className="size-4" aria-hidden /></button>
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => setOpen(true)}
-            onBlur={() => window.setTimeout(() => setOpen(false), 150)}
             placeholder="Search products and categories..."
             aria-label="Search products"
             aria-expanded={open}
-            aria-controls={suggestionsId}
+            aria-controls={open ? suggestionsId : undefined}
+            maxLength={120}
             className={cn("min-w-0 w-full bg-transparent text-sm outline-none", luxury ? "text-[#f5f1e8] placeholder:text-white/45" : "placeholder:text-muted-foreground")}
           />
           {query && (
@@ -227,7 +230,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
         <div id={suggestionsId} className={cn(
           "absolute top-full z-[80] mt-2 max-h-[min(72vh,560px)] overflow-y-auto overscroll-contain rounded-2xl border shadow-[0_24px_70px_rgba(0,0,0,0.62)]",
           luxury
-            ? "right-0 left-auto w-[min(420px,calc(100vw-24px))] border-[#d4af37]/30 bg-[#11110f] text-[#f5f1e8] ring-1 ring-white/[0.04]"
+            ? "left-0 right-0 w-full 2xl:left-auto 2xl:w-[min(420px,calc(100vw-24px))] border-[#d4af37]/30 bg-[#11110f] text-[#f5f1e8] ring-1 ring-white/[0.04]"
             : "left-0 right-0 border-border bg-popover"
         )}>
           {!query && (
@@ -237,11 +240,12 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
                   <Clock className="size-3.5" aria-hidden /> Recent searches
                 </p>
                 <ul className="space-y-1">
-                  {(recentSearches.length ? recentSearches : ["watches", "bags", "perfume"]).map((term) => (
+                  {recentSearches.length === 0 && <li className="px-2.5 py-2 text-xs text-muted-foreground">Your recent searches will appear here.</li>}
+                  {recentSearches.map((term) => (
                     <li key={term}>
                       <button
                         type="button"
-                        onMouseDown={() => submit(term)}
+                        onClick={() => submit(term)}
                         className={cn("w-full rounded-lg px-2.5 py-2 text-left text-sm transition-colors", luxury ? "text-white/75 hover:bg-[#d4af37]/10 hover:text-[#f5d76e]" : "hover:bg-accent")}
                       >
                         {term}
@@ -255,11 +259,12 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
                   <TrendingUp className="size-3.5" aria-hidden /> Popular categories
                 </p>
                 <ul className="space-y-1">
+                  {popularCategories.length === 0 && <li className="px-2.5 py-2 text-xs text-muted-foreground">No suggestions available yet.</li>}
                   {popularCategories.map((term) => (
                     <li key={term}>
                       <button
                         type="button"
-                        onMouseDown={() => submit(term)}
+                        onClick={() => submit(term)}
                         className={cn("w-full rounded-lg px-2.5 py-2 text-left text-sm transition-colors", luxury ? "text-white/75 hover:bg-[#d4af37]/10 hover:text-[#f5d76e]" : "hover:bg-accent")}
                       >
                         {term}
@@ -280,12 +285,12 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
             ) : searchError ? (
               <div className="px-2 py-3">
                 <p role="status" className="text-sm text-muted-foreground">Quick suggestions are temporarily unavailable.</p>
-                {query.trim() && <button type="button" onMouseDown={() => submit(query)} className={cn("mt-2 text-sm font-medium hover:underline", luxury ? "text-[#f5d76e]" : "text-primary")}>Search all products for “{query.trim()}”</button>}
+                {query.trim() && <button type="button" onClick={() => submit(query)} className={cn("mt-2 text-sm font-medium hover:underline", luxury ? "text-[#f5d76e]" : "text-primary")}>Search all products for “{query.trim()}”</button>}
               </div>
             ) : matches.length === 0 ? (
               <div className="px-2 py-3">
                 <p className="text-sm text-muted-foreground">{query.trim() ? `No products match “${query.trim()}”.` : "No active products are available yet."}</p>
-                {query.trim() && <button type="button" onMouseDown={() => submit(query)} className="mt-2 text-sm font-medium text-primary hover:underline">Search the full catalogue</button>}
+                {query.trim() && <button type="button" onClick={() => submit(query)} className="mt-2 text-sm font-medium text-primary hover:underline">Search the full catalogue</button>}
               </div>
             ) : (
               <ul>
@@ -295,7 +300,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
                     <li key={product.id}>
                       <Link
                         href={`/product/${product.slug}`}
-                        onMouseDown={() => setOpen(false)}
+                        onClick={() => setOpen(false)}
                         className={cn("flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors", luxury ? "hover:bg-white/[0.06]" : "hover:bg-accent")}
                       >
                         <div className={cn("grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border", luxury ? "border-white/10 bg-[#1b1913]" : "border-border bg-secondary")}>
@@ -312,7 +317,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
               </ul>
             )}
             {query.trim() && !searchError && (
-              <button type="button" onMouseDown={() => submit(query)} className={cn("mt-1 w-full rounded px-2 py-2 text-left text-xs font-medium", luxury ? "text-[#f5d76e] hover:bg-white/10" : "text-primary hover:bg-accent")}>
+              <button type="button" onClick={() => submit(query)} className={cn("mt-1 w-full rounded px-2 py-2 text-left text-xs font-medium", luxury ? "text-[#f5d76e] hover:bg-white/10" : "text-primary hover:bg-accent")}>
                 View all results for “{query.trim()}” →
               </button>
             )}
@@ -324,7 +329,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
                 <Link
                   key={term}
                   href={`/products?category=${encodeURIComponent(term.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""))}`}
-                  onMouseDown={() => setOpen(false)}
+                  onClick={() => setOpen(false)}
                   className={cn("rounded-full border px-3 py-1.5 text-xs font-medium transition-colors", luxury ? "border-[#d4af37]/25 bg-white/[0.02] text-white/75 hover:border-[#d4af37]/60 hover:bg-[#d4af37]/10 hover:text-[#f5d76e]" : "border-border hover:bg-accent")}
                 >
                   {term.replace(/\b\w/g, (letter) => letter.toUpperCase())}

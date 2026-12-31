@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { SmartImage } from "@/components/store/smart-image"
 import { ArrowRight, Check, Eye, Heart, ShoppingCart, Truck, X } from "lucide-react"
@@ -15,6 +15,14 @@ export function ProductCard({ product }: { product: Product }) {
   const { wishlist, toggleWishlist, addToCart } = useCart()
   const [added, setAdded] = useState(false)
   const [quickViewOpen, setQuickViewOpen] = useState(false)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const quickViewTrigger = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!quickViewOpen || !dialog) return
+    if (!dialog.open) dialog.showModal()
+    return () => { if (dialog.open) dialog.close(); quickViewTrigger.current?.focus({ preventScroll: true }) }
+  }, [quickViewOpen])
   const wished = wishlist.includes(product.id)
   const isLiveProduct = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(product.id)
   const isPreview = !isLiveProduct
@@ -98,9 +106,11 @@ export function ProductCard({ product }: { product: Product }) {
 
         <button
           type="button"
+          ref={quickViewTrigger}
           onClick={() => setQuickViewOpen(true)}
           aria-label={`Quick view: ${product.name}`}
-          className="absolute bottom-2 left-2 right-2 inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-[#d4af37]/50 bg-[#0b0b0a]/90 px-2 text-[10px] font-semibold text-[#f5d76e] shadow-lg backdrop-blur transition hover:bg-[#d4af37] hover:text-[#17130c] sm:min-h-10 sm:gap-2 sm:px-3 sm:text-xs sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+          aria-haspopup="dialog"
+          className="absolute bottom-2 left-2 right-2 inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-[#d4af37]/50 bg-[#0b0b0a]/90 px-2 text-[10px] font-semibold text-[#f5d76e] shadow-lg backdrop-blur transition hover:bg-[#d4af37] hover:text-[#17130c] sm:min-h-10 sm:gap-2 sm:px-3 sm:text-xs [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
         >
           <Eye className="size-3.5" aria-hidden /> Quick view
         </button>
@@ -177,22 +187,14 @@ export function ProductCard({ product }: { product: Product }) {
     </article>
 
     {quickViewOpen && (
-      <div
-        className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6"
-        role="presentation"
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setQuickViewOpen(false)
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") setQuickViewOpen(false)
-        }}
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={`quick-view-title-${product.id}`}
+        onCancel={(event) => { event.preventDefault(); setQuickViewOpen(false) }}
+        onClick={(event) => { if (event.target === event.currentTarget) setQuickViewOpen(false) }}
+        className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_1.5rem)] max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-[#d4af37]/35 bg-[#11110f] p-0 text-white shadow-2xl shadow-black/50 backdrop:bg-black/75"
       >
-        <section
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={`quick-view-title-${product.id}`}
-          className="relative grid max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#d4af37]/35 bg-[#11110f] shadow-2xl shadow-black/50 sm:grid-cols-2"
-        >
+        <section className="relative grid sm:grid-cols-2">
           <button
             type="button"
             onClick={() => setQuickViewOpen(false)}
@@ -235,7 +237,7 @@ export function ProductCard({ product }: { product: Product }) {
             </div>
           </div>
         </section>
-      </div>
+      </dialog>
     )}
     </>
   )

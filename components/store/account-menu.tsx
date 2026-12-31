@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 import type { User as SupabaseUser } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/client"
+import { useLanguage } from "@/lib/language-context"
 
 const links = [
   { href: "/account", label: "My Account", icon: User },
@@ -27,6 +28,7 @@ const links = [
 
 export function AccountMenu({ compact = false }: { compact?: boolean }) {
   const router = useRouter()
+  const { t } = useLanguage()
   const [user, setUser] = useState<SupabaseUser | null>(null)
   const [sessionChecked, setSessionChecked] = useState(false)
   const [open, setOpen] = useState(false)
@@ -45,7 +47,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
       }
 
       setSessionChecked(true)
-    })
+    }).catch(()=>{if(mounted)setSessionChecked(true)})
 
     const {
       data: { subscription },
@@ -111,7 +113,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
         }
       >
         <User className="size-[18px]" aria-hidden="true" />
-        <span className={compact ? "hidden sm:inline text-xs" : ""}>Login / Sign Up</span>
+        <span className={compact ? "hidden" : ""}>{t("Login / Sign Up")}</span>
       </Link>
     )
   }
@@ -139,7 +141,8 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
           setError("")
         }}
         aria-expanded={open}
-        aria-haspopup="menu"
+        aria-label={t("My Account")}
+        onKeyDown={(event)=>{if(event.key==="Escape")setOpen(false)}}
         className="inline-flex min-h-10 items-center gap-2 rounded-full border border-transparent px-2 py-1.5 text-sm transition hover:border-[#c9a96e]/30 hover:bg-[#c9a96e]/10"
       >
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#c9a96e] text-xs font-bold text-[#17130c]">
@@ -147,7 +150,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
         </span>
 
         <span className="hidden max-w-28 text-left xl:block">
-          <span className="block text-[10px] text-white/50">Welcome back</span>
+          <span className="block text-[10px] text-white/50">{t("Welcome back")}</span>
           <span className="block truncate text-xs text-[#f5f1e8]">
             {name}
           </span>
@@ -171,8 +174,9 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
           />
 
           <div
-            role="menu"
+            role="group"
             aria-label="Account menu"
+            onKeyDown={(event)=>{if(event.key==="Escape")setOpen(false)}}
             className="absolute right-0 top-full z-50 mt-2 max-h-[75vh] w-64 overflow-y-auto rounded-xl border border-[#c9a96e]/25 bg-[#10100e] py-2 text-[#f5f1e8] shadow-2xl shadow-black/40"
           >
             <div className="border-b border-white/10 px-4 py-3">
@@ -184,12 +188,11 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
               <Link
                 key={href}
                 href={href}
-                role="menuitem"
-                onClick={() => setOpen(false)}
+                                onClick={() => setOpen(false)}
                 className="flex min-h-10 items-center gap-3 px-4 py-2 text-sm text-white/75 transition hover:bg-[#c9a96e]/10 hover:text-[#dfc797]"
               >
                 <Icon className="size-4 shrink-0 text-[#c9a96e]" aria-hidden="true" />
-                {label}
+                {t(label)}
               </Link>
             ))}
 
@@ -203,8 +206,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
 
             <button
               type="button"
-              role="menuitem"
-              disabled={signingOut}
+                            disabled={signingOut}
               onClick={handleLogout}
               className="flex min-h-10 w-full items-center gap-3 px-4 py-2 text-left text-sm text-red-300 transition hover:bg-red-400/10 disabled:cursor-wait disabled:opacity-60"
             >
@@ -213,7 +215,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
               ) : (
                 <LogOut className="size-4" />
               )}
-              {signingOut ? "Signing out..." : "Logout"}
+              {signingOut ? "Signing out..." : t("Logout")}
             </button>
           </div>
         </>

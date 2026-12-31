@@ -3,6 +3,7 @@
 
 import Link from "next/link"
 import Image from "next/image"
+import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
 import {
   Heart,
@@ -36,12 +37,16 @@ const navLinks = [
 export function Navbar() {
   const { count, wishlist } = useCart()
   const { t } = useLanguage()
+  const pathname = usePathname()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [announcementIndex, setAnnouncementIndex] = useState(0)
 
   useEffect(() => {
     setAnnouncementIndex(Math.floor(Math.random() * announcementMessages.length))
   }, [])
+
+  useEffect(()=>{setMobileMenuOpen(false)},[pathname])
+  useEffect(()=>{if(!mobileMenuOpen)return;const close=(event:KeyboardEvent)=>{if(event.key==="Escape")setMobileMenuOpen(false)};window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close)},[mobileMenuOpen])
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#d4af37]/20 bg-[#0b0b0a]/95 text-[#f5f1e8] shadow-lg shadow-black/10 backdrop-blur-xl">
@@ -50,7 +55,7 @@ export function Navbar() {
         <span key={announcementIndex} className="inline-block animate-in fade-in duration-300">
           {announcementMessages[announcementIndex]}
         </span>
-        <span className="ml-3 inline-block"><LanguageSwitch /></span>
+        <span className="ml-3 hidden lg:inline-block"><LanguageSwitch /></span>
       </div>
 
       {/* Desktop navigation */}
@@ -136,6 +141,7 @@ export function Navbar() {
             type="button"
             aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"}
             aria-expanded={mobileMenuOpen}
+            aria-controls={mobileMenuOpen ? "store-mobile-navigation" : undefined}
             onClick={() => setMobileMenuOpen((open) => !open)}
             className="grid size-10 shrink-0 place-items-center rounded-full border border-white/10 text-white/80 transition hover:border-[#d4af37]/50 hover:text-[#f5d76e]"
           >
@@ -151,7 +157,7 @@ export function Navbar() {
             aria-label="Timora home"
             className="flex min-w-0 items-center justify-center"
           >
-            <Image src="/timora-wordmark.svg" alt="Timora" width={220} height={55} priority className="h-10 w-36 object-contain sm:h-12 sm:w-44" />
+            <Image src="/timora-wordmark.svg" alt="Timora" width={220} height={55} priority className="h-10 w-28 object-contain sm:h-12 sm:w-44" />
             <span className="sr-only">Timora — Curated for your lifestyle</span>
           </Link>
 
@@ -160,7 +166,7 @@ export function Navbar() {
               href="/orders"
               aria-label="My Orders"
               title="My Orders"
-              className="grid size-10 place-items-center rounded-full border border-[#d4af37]/30 text-white/80 transition hover:bg-[#d4af37]/10 hover:text-[#f5d76e]"
+              className="hidden size-10 place-items-center rounded-full border border-[#d4af37]/30 text-white/80 transition hover:bg-[#d4af37]/10 hover:text-[#f5d76e] sm:grid"
             >
               <Package className="size-[19px]" aria-hidden="true" />
             </Link>
@@ -200,10 +206,13 @@ export function Navbar() {
 
         {mobileMenuOpen && (
           <nav
+            id="store-mobile-navigation"
             aria-label="Mobile navigation"
             className="border-t border-[#d4af37]/20 bg-[#10100e] px-4 py-3 sm:px-5"
           >
             <div className="flex flex-col">
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 py-2 text-sm"><span>Language / भाषा</span><LanguageSwitch /></div>
+              <Link href="/orders" onClick={()=>setMobileMenuOpen(false)} className="flex min-h-12 items-center border-b border-white/10 px-2 text-sm text-white/75">{t("My Orders")}</Link>
               {navLinks.map((link) => (
                 <Link
                   key={link.href}

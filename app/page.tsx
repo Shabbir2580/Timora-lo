@@ -67,12 +67,13 @@ export default function HomePage() {
   const router = useRouter()
   const [activeCategory, setActiveCategory] = useState("All")
   const [featuredProducts, setFeaturedProducts] = useState<FeaturedProduct[]>([])
-  const [catalogueFallback, setCatalogueFallback] = useState(false)
+  const [catalogueState, setCatalogueState] = useState<"loading" | "ready" | "empty" | "error">("loading")
+  const [catalogueAttempt, setCatalogueAttempt] = useState(0)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [user, setUser] = useState<User | null>(null)
   const [authChecked, setAuthChecked] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
-  const { wishlist, toggleWishlist } = useCart()
+  const { wishlist, toggleWishlist, count } = useCart()
   const { t } = useLanguage()
 
   useEffect(() => {
@@ -88,6 +89,13 @@ export default function HomePage() {
   }, [])
 
 
+  useEffect(() => {
+    if (!mobileMenuOpen && !accountMenuOpen) return
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") { setMobileMenuOpen(false); setAccountMenuOpen(false) } }
+    window.addEventListener("keydown", close)
+    return () => window.removeEventListener("keydown", close)
+  }, [mobileMenuOpen, accountMenuOpen])
+
   async function handleHomeSignOut() {
     const supabase = createClient()
     const { error } = await supabase.auth.signOut()
@@ -100,6 +108,7 @@ export default function HomePage() {
   useEffect(() => {
     let active = true
     async function loadFeaturedProducts() {
+      setCatalogueState("loading")
       try {
         const supabase = createClient()
         const { data, error } = await supabase.from("products")
@@ -129,22 +138,22 @@ export default function HomePage() {
               tone: ["bg-[#e8e1d6]", "bg-[#e7e5df]", "bg-[#e9e1d6]", "bg-[#e6e3dc]"][index % 4],
             }
           }))
-          setCatalogueFallback(false)
+          setCatalogueState("ready")
         } else {
           setFeaturedProducts([])
-          setCatalogueFallback(true)
+          setCatalogueState("empty")
         }
       } catch (error) {
         console.error("Homepage catalogue lookup failed:", error)
         if (active) {
           setFeaturedProducts([])
-          setCatalogueFallback(true)
+          setCatalogueState("error")
         }
       }
     }
     void loadFeaturedProducts()
     return () => { active = false }
-  }, [])
+  }, [catalogueAttempt])
 
   const filteredProducts = useMemo(() => {
     return featuredProducts.filter((product) => {
@@ -168,26 +177,28 @@ export default function HomePage() {
 
       {/* Navigation */}
       <header className="relative z-30 border-b border-white/10 bg-[#0b0b0a]">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-4 sm:px-8 lg:px-12">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-6 xl:px-8">
           <button
             type="button"
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileMenuOpen}
+            aria-controls={mobileMenuOpen ? "home-mobile-navigation" : undefined}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="rounded-full border border-white/15 p-2.5 transition hover:border-[#c9a96e] lg:hidden"
+            className="grid size-11 shrink-0 place-items-center rounded-full border border-white/15 transition hover:border-[#c9a96e] xl:hidden"
           >
             {mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
 
-          <Link href="/" className="group flex shrink-0 flex-col">
-            <span className="text-3xl font-semibold tracking-[0.2em] sm:text-4xl">
+          <Link href="/" className="group flex min-w-0 flex-col">
+            <span className="text-2xl font-semibold tracking-[0.15em] sm:text-3xl xl:text-4xl">
               TIMORA<span className="text-[#c9a96e]">.</span>
             </span>
-            <span className="mt-0.5 text-[8px] uppercase tracking-[0.32em] text-white/45 sm:text-[9px]">
+            <span className="mt-0.5 hidden text-[8px] uppercase tracking-[0.24em] text-white/60 sm:block sm:text-[9px]">
               Curated for your lifestyle
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-8 lg:flex">
+          <nav aria-label="Main navigation" className="hidden items-center gap-4 xl:flex 2xl:gap-7">
             <Link href="/" className="text-xs text-white/80 transition hover:text-[#d8bc88]">
               {t("Home")}
             </Link>
@@ -209,40 +220,40 @@ export default function HomePage() {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="hidden sm:block"><LanguageSwitch /></div>
-            <SearchBar className="hidden w-40 md:block lg:w-52" luxury />
+            <div className="hidden xl:block"><LanguageSwitch /></div>
+            <SearchBar className="hidden w-40 2xl:block" luxury />
 
             <Link
               href="/orders"
               aria-label="My Orders"
               title="My Orders"
-              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#c9a96e]/35 px-3 py-2.5 text-xs text-white/80 transition hover:border-[#c9a96e] hover:text-[#dfc797]"
+              className="hidden min-h-11 items-center gap-2 rounded-full border border-[#c9a96e]/35 px-3 py-2.5 text-xs text-white/80 transition hover:border-[#c9a96e] hover:text-[#dfc797] sm:inline-flex"
             >
               <Package size={18} />
-              <span className="hidden sm:inline">My Orders</span>
+              <span className="hidden 2xl:inline">{t("My Orders")}</span>
             </Link>
             {!authChecked ? (
               <span className="inline-flex size-10 items-center justify-center text-[#c9a96e]" aria-label="Checking account"><UserRound size={18} /></span>
             ) : user ? (
               <div className="relative">
                 <button type="button" onClick={() => setAccountMenuOpen((open) => !open)} aria-expanded={accountMenuOpen} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#c9a96e]/40 px-3 py-2.5 text-xs text-[#dfc797] transition hover:bg-[#c9a96e]/10">
-                  <UserRound size={18} /><span className="hidden max-w-28 truncate sm:inline">{(user.user_metadata?.full_name as string | undefined) || user.email?.split("@")[0] || "My account"}</span>
+                  <UserRound size={18} /><span className="hidden max-w-28 truncate 2xl:inline">{(user.user_metadata?.full_name as string | undefined) || user.email?.split("@")[0] || "My account"}</span>
                 </button>
                 {accountMenuOpen && <div className="absolute right-0 top-full z-50 mt-2 w-48 rounded-xl border border-[#c9a96e]/25 bg-[#11110f] p-2 shadow-xl">
-                  <Link href="/orders" onClick={() => setAccountMenuOpen(false)} className="block rounded-lg px-3 py-2.5 text-sm text-white/80 hover:bg-[#c9a96e]/10 hover:text-[#dfc797]">My orders</Link>
-                  <Link href="/wishlist" onClick={() => setAccountMenuOpen(false)} className="block rounded-lg px-3 py-2.5 text-sm text-white/80 hover:bg-[#c9a96e]/10 hover:text-[#dfc797]">Wishlist</Link>
+                  <Link href="/orders" onClick={() => setAccountMenuOpen(false)} className="block rounded-lg px-3 py-2.5 text-sm text-white/80 hover:bg-[#c9a96e]/10 hover:text-[#dfc797]">{t("My orders")}</Link>
+                  <Link href="/wishlist" onClick={() => setAccountMenuOpen(false)} className="block rounded-lg px-3 py-2.5 text-sm text-white/80 hover:bg-[#c9a96e]/10 hover:text-[#dfc797]">{t("Wishlist")}</Link>
                   <button type="button" onClick={() => void handleHomeSignOut()} className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-red-200 hover:bg-red-400/10">Sign out</button>
                 </div>}
               </div>
             ) : (
               <Link href="/login" aria-label="Login or sign up" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 px-3 py-2.5 text-xs text-white/80 transition hover:border-[#c9a96e] hover:text-[#dfc797]">
-                <UserRound size={18} /><span className="hidden sm:inline">Login / Sign Up</span>
+                <UserRound size={18} /><span className="hidden 2xl:inline">{t("Login / Sign Up")}</span>
               </Link>
             )}
             <Link
               href="/wishlist"
               aria-label="Wishlist"
-              className="relative rounded-full border border-white/15 p-2.5 transition hover:border-[#c9a96e]"
+              className="relative hidden size-11 shrink-0 place-items-center rounded-full border border-white/15 transition hover:border-[#c9a96e] sm:grid"
             >
               <Heart size={18} />
               {wishlist.length > 0 && (
@@ -254,24 +265,24 @@ export default function HomePage() {
 
             <Link
               href="/cart"
-              aria-label="Shopping bag"
-              className="rounded-full bg-[#c9a96e] p-2.5 text-black transition hover:bg-[#dfc797]"
+              aria-label={`${t("Shopping bag")}${count ? ` (${count})` : ""}`}
+              className="relative grid size-11 shrink-0 place-items-center rounded-full bg-[#c9a96e] text-black transition hover:bg-[#dfc797]"
             >
-              <ShoppingBag size={18} />
+              <ShoppingBag size={18} aria-hidden="true" />
+              {count > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full border border-[#0b0b0a] bg-[#f5f1e8] text-[10px] font-bold">{count > 9 ? "9+" : count}</span>}
             </Link>
           </div>
         </div>
 
+        <div className="mx-auto max-w-[1440px] px-3 pb-3 sm:px-6 xl:px-8 2xl:hidden"><SearchBar className="w-full" luxury /></div>
         {mobileMenuOpen && (
-          <nav className="border-t border-white/10 bg-[#11110f] px-5 py-5 lg:hidden">
-            <div className="mb-4">
-              <SearchBar className="w-full" luxury />
-            </div>
+          <nav id="home-mobile-navigation" aria-label="Mobile navigation" className="border-t border-white/10 bg-[#11110f] px-5 py-4 xl:hidden">
             <div className="flex flex-col">
               <div className="py-2"><LanguageSwitch /></div>
               {[
-                ...(user ? [["My Account", "/orders"]] : [["Login / Sign Up", "/login"]]),
+                ...(user ? [["My Account", "/account"]] : [["Login / Sign Up", "/login"]]),
                 ["My Orders", "/orders"],
+                ["Wishlist", "/wishlist"],
                 ["Home", "/"],
                 ["Shop all", "/products"],
                 ["Watches", "/products?category=watches"],
@@ -435,7 +446,7 @@ export default function HomePage() {
               A selection of standout pieces chosen for their style, simplicity
               and everyday appeal.
             </p>
-            {catalogueFallback && <p role="status" className="mt-3 max-w-xl rounded-lg border border-amber-300/20 bg-amber-300/[0.05] px-3 py-2 text-xs leading-5 text-amber-100/70">No live products are available right now. Please check back soon.</p>}
+
           </div>
           <Link
             href="/products"
@@ -450,6 +461,7 @@ export default function HomePage() {
             <button
               key={category}
               type="button"
+              aria-pressed={activeCategory === category}
               onClick={() => setActiveCategory(category)}
               className={`shrink-0 rounded-full border px-4 py-2.5 text-[10px] uppercase tracking-[0.1em] transition sm:px-5 ${
                 activeCategory === category
@@ -457,18 +469,19 @@ export default function HomePage() {
                   : "border-white/15 text-white/55 hover:border-white/40 hover:text-white"
               }`}
             >
-              {category}
+              {t(category)}
             </button>
           ))}
         </div>
 
         <AdPlacement placement="featured_product" className="mt-6" />
 
-        <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 lg:grid-cols-4 lg:gap-x-6">
+        {catalogueState === "loading" && <div role="status" className="mt-5"><p className="sr-only">Loading featured products</p><div aria-hidden="true" className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">{Array.from({length:4},(_,index)=><div key={index} className="animate-pulse space-y-3 motion-reduce:animate-none"><div className="aspect-[4/4.8] rounded-xl bg-white/[0.06]"/><div className="h-3 w-3/4 rounded bg-white/10"/><div className="h-3 w-1/3 rounded bg-white/10"/></div>)}</div></div>}
+        {catalogueState === "ready" && <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 lg:grid-cols-4 lg:gap-x-6">
           {filteredProducts.map((product) => (
             <article key={product.id} className="timora-product-card group min-w-0 overflow-hidden rounded-xl border border-transparent transition-all duration-300 hover:-translate-y-0.5 hover:border-[#d4af37]/45 hover:shadow-lg hover:shadow-[#d4af37]/[0.08]">
               <div className={`relative aspect-[4/4.8] overflow-hidden rounded-xl ${product.tone}`}>
-                <Link href={`/product/${product.slug}`} target="_blank" rel="noopener noreferrer" className="block h-full w-full">
+                <Link href={`/product/${product.slug}`} className="block h-full w-full">
                   <SmartImage
                     src={product.image}
                     alt={product.name}
@@ -494,8 +507,9 @@ export default function HomePage() {
                       ? `Remove ${product.name} from wishlist`
                       : `Add ${product.name} to wishlist`
                   }
+                  aria-pressed={wishlist.includes(product.id)}
                   onClick={() => toggleWishlist(product.id)}
-                  className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#191713] shadow-sm transition hover:bg-white sm:right-3 sm:top-3"
+                  className="absolute right-2 top-2 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#191713] shadow-sm transition hover:bg-white sm:right-3 sm:top-3"
                 >
                   <Heart
                     size={17}
@@ -506,9 +520,7 @@ export default function HomePage() {
 
                 <Link
                   href={`/product/${product.slug}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="absolute bottom-3 left-3 right-3 flex min-h-10 items-center justify-center gap-2 rounded-full bg-[#f6f1e8]/95 px-2 text-[9px] font-semibold uppercase tracking-[0.1em] text-[#18150f] opacity-100 transition hover:bg-white sm:bottom-4 sm:left-4 sm:right-4 sm:text-[10px] lg:translate-y-3 lg:opacity-0 lg:group-hover:translate-y-0 lg:group-hover:opacity-100"
+                  className="absolute bottom-3 left-3 right-3 flex min-h-10 items-center justify-center gap-2 rounded-full bg-[#f6f1e8]/95 px-2 text-[9px] font-semibold uppercase tracking-[0.1em] text-[#18150f] opacity-100 transition hover:bg-white sm:bottom-4 sm:left-4 sm:right-4 sm:text-[10px] lg:translate-y-3 lg:opacity-0 lg:group-hover:translate-y-0 lg:group-hover:opacity-100 lg:group-focus-within:translate-y-0 lg:group-focus-within:opacity-100"
                 >
                   Discover item <ArrowUpRight size={13} />
                 </Link>
@@ -518,7 +530,7 @@ export default function HomePage() {
                 <p className="text-[9px] uppercase tracking-[0.16em] text-white/40 sm:text-[10px]">
                   {product.category}
                 </p>
-                <Link href={`/product/${product.slug}`} target="_blank" rel="noopener noreferrer">
+                <Link href={`/product/${product.slug}`}>
                   <h3 className="mt-1.5 text-xs font-medium leading-5 transition hover:text-[#dfc797] sm:text-sm">
                     {product.name}
                   </h3>
@@ -528,23 +540,26 @@ export default function HomePage() {
                     {formatPrice(product.price)}
                   </span>
                   {product.oldPrice && (
-                    <span className="text-[10px] text-white/35 line-through sm:text-xs">
+                    <span className="text-[10px] text-white/55 line-through sm:text-xs">
                       {formatPrice(product.oldPrice)}
                     </span>
                   )}
                 </div>
-                <p className={`mt-2 text-[10px] sm:text-xs ${product.stock <= 0 ? "text-red-300/80" : product.stock <= 5 ? "text-amber-200/80" : "text-white/35"}`}>
+                <p className={`mt-2 text-[10px] sm:text-xs ${product.stock <= 0 ? "text-red-300/80" : product.stock <= 5 ? "text-amber-200/80" : "text-white/55"}`}>
                   {product.stock <= 0 ? "Currently unavailable" : product.stock <= 5 ? `Only ${product.stock} left in stock` : "In stock"}
                 </p>
               </div>
             </article>
           ))}
-        </div>
+        </div>}
 
-        {filteredProducts.length === 0 && (
+        {catalogueState === "error" && <div role="alert" className="mt-5 rounded-2xl border border-amber-300/25 bg-amber-300/[0.04] p-6 text-center"><p className="font-medium text-[#f5f1e8]">The catalogue is temporarily unavailable.</p><p className="mt-2 text-sm text-white/65">Please try again. Your saved shopping bag is not affected.</p><button type="button" onClick={()=>setCatalogueAttempt(v=>v+1)} className="mt-4 min-h-11 rounded-lg bg-[#c9a96e] px-5 text-sm font-semibold text-[#17130c]">Try again</button></div>}
+        {catalogueState === "empty" && <p role="status" className="mt-5 rounded-2xl border border-white/15 p-8 text-center text-sm text-white/70">No live products are available right now. Please check back soon.</p>}
+        {catalogueState === "ready" && filteredProducts.length === 0 && (
           <div className="rounded-2xl border border-white/10 py-16 text-center">
             <Search className="mx-auto text-white/30" size={28} />
-            <p className="mt-4 text-sm text-white/70">No matching products found.</p>
+            <p className="mt-4 text-sm text-white/70">No featured products match this category.</p>
+            <Link href="/products" className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-[#c9a96e]/40 px-4 text-sm text-[#dfc797]">Browse the full catalogue</Link>
             <button
               type="button"
               onClick={() => {
@@ -586,7 +601,7 @@ export default function HomePage() {
                 {collectionProducts.map((product) => (
                   <article key={product.id} className="timora-product-card group min-w-0 overflow-hidden rounded-xl border border-transparent transition-all duration-300 hover:-translate-y-0.5 hover:border-[#d4af37]/45 hover:shadow-lg hover:shadow-[#d4af37]/[0.08]">
                     <div className="relative aspect-[4/4.8] overflow-hidden rounded-xl bg-[#e8e1d6]">
-                      <Link href={`/product/${product.slug}`} target="_blank" rel="noopener noreferrer" className="block size-full">
+                      <Link href={`/product/${product.slug}`} className="block size-full">
                         <SmartImage src={product.image} alt={product.name} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className="object-cover transition duration-700 group-hover:scale-105" />
                       </Link>
                       <span className="absolute left-2 top-2 rounded-full border border-[#c9a96e]/45 bg-[#0b0b0a]/90 px-2 py-1 text-[8px] font-semibold uppercase tracking-wide text-[#e5cb91] sm:left-3 sm:top-3 sm:text-[9px]">
@@ -598,9 +613,9 @@ export default function HomePage() {
                     </div>
                     <div className="mt-3">
                       <p className="text-[9px] uppercase tracking-[0.16em] text-white/40 sm:text-[10px]">{product.category}</p>
-                      <Link href={`/product/${product.slug}`} target="_blank" rel="noopener noreferrer"><h3 className="mt-1.5 line-clamp-2 text-xs font-medium leading-5 transition hover:text-[#dfc797] sm:text-sm">{product.name}</h3></Link>
-                      <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs font-semibold sm:text-sm">{formatPrice(product.price)}</span>{product.oldPrice && <span className="text-[10px] text-white/35 line-through sm:text-xs">{formatPrice(product.oldPrice)}</span>}</div>
-                      <p className={`mt-2 text-[10px] sm:text-xs ${product.stock <= 0 ? "text-red-300/80" : product.stock <= 5 ? "text-amber-200/80" : "text-white/35"}`}>{product.stock <= 0 ? "Currently unavailable" : product.stock <= 5 ? `Only ${product.stock} left in stock` : "In stock"}</p>
+                      <Link href={`/product/${product.slug}`}><h3 className="mt-1.5 line-clamp-2 text-xs font-medium leading-5 transition hover:text-[#dfc797] sm:text-sm">{product.name}</h3></Link>
+                      <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs font-semibold sm:text-sm">{formatPrice(product.price)}</span>{product.oldPrice && <span className="text-[10px] text-white/55 line-through sm:text-xs">{formatPrice(product.oldPrice)}</span>}</div>
+                      <p className={`mt-2 text-[10px] sm:text-xs ${product.stock <= 0 ? "text-red-300/80" : product.stock <= 5 ? "text-amber-200/80" : "text-white/55"}`}>{product.stock <= 0 ? "Currently unavailable" : product.stock <= 5 ? `Only ${product.stock} left in stock` : "In stock"}</p>
                     </div>
                   </article>
                 ))}
@@ -752,11 +767,11 @@ export default function HomePage() {
               Discover
             </h3>
             <div className="mt-4 flex flex-col gap-3 text-xs text-white/50">
-              <Link href="/products" className="hover:text-white">Shop all</Link>
-              <Link href="/products?category=watches" className="hover:text-white">Watches</Link>
-              <Link href="/products?category=headphones" className="hover:text-white">Audio</Link>
-              <Link href="/products?category=attar" className="hover:text-white">Attar & Ittar</Link>
-              <Link href="/products?sort=newest" className="hover:text-white">New arrivals</Link>
+              <Link href="/products" className="hover:text-white">{t("Shop all")}</Link>
+              <Link href="/products?category=watches" className="hover:text-white">{t("Watches")}</Link>
+              <Link href="/products?category=headphones" className="hover:text-white">{t("Audio")}</Link>
+              <Link href="/products?category=attar" className="hover:text-white">{t("Attar & Ittar")}</Link>
+              <Link href="/products?sort=newest" className="hover:text-white">{t("New arrivals")}</Link>
             </div>
           </div>
 
@@ -765,10 +780,10 @@ export default function HomePage() {
               Your account
             </h3>
             <div className="mt-4 flex flex-col gap-3 text-xs text-white/50">
-              {!user && <Link href="/login" className="hover:text-white">Sign in</Link>}
-              <Link href="/wishlist" className="hover:text-white">Wishlist</Link>
-              <Link href="/cart" className="hover:text-white">Shopping bag</Link>
-              <Link href="/orders" className="hover:text-white">Your orders</Link>
+              {!user && <Link href="/login" className="hover:text-white">{t("Sign in")}</Link>}
+              <Link href="/wishlist" className="hover:text-white">{t("Wishlist")}</Link>
+              <Link href="/cart" className="hover:text-white">{t("Shopping bag")}</Link>
+              <Link href="/orders" className="hover:text-white">{t("Your orders")}</Link>
             </div>
           </div>
 
@@ -777,16 +792,16 @@ export default function HomePage() {
               Need help?
             </h3>
             <div className="mt-4 flex flex-col gap-3 text-xs text-white/50">
-              <Link href="/contact" className="hover:text-white">Contact us</Link>
+              <Link href="/contact" className="hover:text-white">{t("Contact us")}</Link>
               <Link href="/sell" className="hover:text-white">{t("Sell on Timora")}</Link>
-              <Link href="/shippings" className="hover:text-white">Shipping information</Link>
-              <Link href="/returns" className="hover:text-white">Returns information</Link>
-              <Link href="/privacy" className="hover:text-white">Privacy policy</Link>
+              <Link href="/shippings" className="hover:text-white">{t("Shipping information")}</Link>
+              <Link href="/returns" className="hover:text-white">{t("Returns information")}</Link>
+              <Link href="/privacy" className="hover:text-white">{t("Privacy policy")}</Link>
             </div>
           </div>
         </div>
 
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 border-t border-white/10 px-5 py-5 text-[10px] text-white/35 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 border-t border-white/10 px-5 py-5 text-[10px] text-white/55 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
           <p>© {new Date().getFullYear()} Timora. All rights reserved.</p>
           <p>Designed with intention.</p>
         </div>

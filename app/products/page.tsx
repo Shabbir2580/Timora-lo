@@ -8,6 +8,7 @@ import {
 import { ProductCard } from "@/components/store/product-card"
 import { ProductCompareTray } from "@/components/store/product-compare-tray"
 import { SearchBar } from "@/components/store/search-bar"
+import { RetryButton } from "@/components/store/retry-button"
 import { AdPlacement } from "@/components/store/ad-placement"
 import { createClient } from "@/lib/supabase/server"
 
@@ -291,17 +292,17 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         {databaseError && (
           <div role="alert" className="mb-6 flex flex-col gap-3 rounded-xl border border-red-500/30 bg-red-500/[0.07] px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
             <p className="leading-6">We couldn’t load the live catalogue right now. Your filters are preserved—please try again.</p>
-            <Link href={buildProductsUrl(filterValues)} className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg border border-red-400/30 px-4 font-semibold hover:bg-red-500/10">Try again <ArrowRight className="ml-2 size-4" /></Link>
+            <RetryButton />
           </div>
         )}
 
         {!databaseError && databaseProducts.length === 0 && (
           <p role="status" className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/[0.07] px-4 py-4 text-sm leading-6">
-            No active products are available in the live catalogue yet. Add products through the admin catalogue before accepting live orders.
+            No products are available right now. Please check back soon.
           </p>
         )}
 
-        <section aria-label="Search all products" className="mb-6 rounded-2xl border border-border bg-card p-3 shadow-sm sm:mb-8 sm:p-5">
+        <section id="catalogue-search" aria-label="Search all products" className="mb-6 rounded-2xl border border-border bg-card p-3 shadow-sm sm:mb-8 sm:p-5">
           <div className="mb-2 flex items-center justify-between gap-3 px-1">
             <div>
               <h2 className="text-sm font-semibold sm:text-base">Find your next favourite</h2>
@@ -403,12 +404,12 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
             <div className="mb-4 grid size-16 place-items-center rounded-2xl border border-[#d4af37]/20 bg-[#d4af37]/[0.08] text-primary">
               {query ? <Search className="size-7" aria-hidden="true" /> : <ShoppingBag className="size-7" aria-hidden="true" />}
             </div>
-            <h2 className="text-xl font-semibold">{databaseError ? "Catalogue unavailable" : "No products match these filters"}</h2>
+            <h2 className="text-xl font-semibold">{databaseError ? "Catalogue unavailable" : databaseProducts.length === 0 ? "Our collection is being updated" : "No products match these filters"}</h2>
             <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-              {databaseError ? "We couldn’t load the catalogue. Try again in a moment." : priceRangeInvalid ? "Your minimum price is higher than your maximum price. Adjust the range to see products." : "Try a different search, broaden the price range, or remove a filter to see more products."}
+              {databaseError ? "We couldn’t load the catalogue. Try again in a moment." : databaseProducts.length === 0 ? "Please check back soon to discover our latest products." : priceRangeInvalid ? "Your minimum price is higher than your maximum price. Adjust the range to see products." : "Try a different search, broaden the price range, or remove a filter to see more products."}
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
-              {!databaseError && <Link href={clearUrl} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:opacity-90">Clear filters</Link>}
+              {!databaseError && databaseProducts.length > 0 && <Link href={clearUrl} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:opacity-90">Clear filters</Link>}
               <Link href="/products" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-5 text-sm font-semibold hover:border-[#d4af37]/50">Browse all products</Link>
             </div>
           </section>

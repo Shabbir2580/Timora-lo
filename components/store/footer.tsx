@@ -1,5 +1,8 @@
 
+"use client"
+
 import Link from "next/link"
+import { useLanguage } from "@/lib/language-context"
 import { Mail, Phone, ArrowUpRight } from "lucide-react"
 
 const columns = [
@@ -53,6 +56,7 @@ function InstagramMark() {
 }
 
 export function Footer() {
+  const { t } = useLanguage()
   return (
     <footer className="mt-8 border-t border-[#c9a96e]/20 bg-[#080807] text-[#f5f1e8]">
       <div className="mx-auto max-w-[1440px] px-5 py-12 sm:px-8 sm:py-14 lg:px-12">
@@ -106,7 +110,7 @@ export function Footer() {
           {columns.map((column) => (
             <div key={column.title}>
               <h2 className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d8bc88]">
-                {column.title}
+                {t(column.title)}
               </h2>
               <ul className="mt-5 space-y-3">
                 {column.links.map((link) => (
@@ -115,7 +119,7 @@ export function Footer() {
                       href={link.href}
                       className="text-xs leading-6 text-white/50 transition hover:text-[#dfc797]"
                     >
-                      {link.label}
+                      {t(link.label)}
                     </Link>
                   </li>
                 ))}
@@ -130,7 +134,7 @@ export function Footer() {
           </p>
           <Link href="/contact" className="inline-flex items-center gap-2 transition hover:text-[#dfc797]">
             <Mail className="size-3.5" aria-hidden="true" />
-            Contact support
+            {t("Contact support")}
           </Link>
         </div>
       </div>
