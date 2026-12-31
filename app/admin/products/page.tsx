@@ -26,6 +26,7 @@ import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { normalizeImageUrl } from "@/components/store/smart-image"
 import { makeCsv } from "@/lib/csv"
+import { downloadCsv } from "@/lib/download-csv"
 
 function normalizeVideoUrl(value: string) {
   const trimmed = value.trim()
@@ -127,6 +128,9 @@ export default function AdminProductsPage() {
   const [search, setSearch] = useState("")
   const [tagFilter, setTagFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("all")
+  const [reorderThreshold,setReorderThreshold] = useState(5)
+  const [reorderTarget,setReorderTarget] = useState(15)
+  const [showReorder,setShowReorder] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [stockMovements, setStockMovements] = useState<StockMovement[]>([])
@@ -732,6 +736,13 @@ export default function AdminProductsPage() {
     return matchesSearch && matchesTag && matchesStatus
   })
 
+  const reorderRows = products.filter(p=>p.is_active && p.stock<=reorderThreshold).sort((a,b)=>a.stock-b.stock)
+  const targetValid = Number.isInteger(reorderThreshold) && reorderThreshold>=0 && Number.isInteger(reorderTarget) && reorderTarget>reorderThreshold
+  function exportReorder() {
+    if(role!=="admin"||loadingProducts||!targetValid||!reorderRows.length)return
+    downloadCsv("timora-reorder-plan.csv",[["Product","Slug","Current stock","Target stock","Suggested order units"],...reorderRows.map(p=>[p.name,p.slug,p.stock,reorderTarget,Math.max(0,reorderTarget-p.stock)])])
+  }
+
   function exportInventory() {
     if (!authorized || loadingProducts || !filteredProducts.length) return
     const csv = makeCsv([
@@ -836,6 +847,7 @@ export default function AdminProductsPage() {
               <ExternalLink className="size-4" />
               Drive Image Converter
             </Link>
+            {role==="admin"&&<Link href="/admin/products/import" className="inline-flex min-h-11 items-center rounded-full border border-[#d4af37]/40 px-4 text-sm text-[#e4c878]">Bulk CSV import</Link>}
             <button
               type="button"
               onClick={startNewProduct}
@@ -847,6 +859,7 @@ export default function AdminProductsPage() {
           </div>
         </div>
 
+        {role==="admin"&&<section className="mt-6 rounded-xl border border-[#d4af37]/20 p-4"><button type="button" onClick={()=>setShowReorder(v=>!v)} aria-expanded={showReorder} className="font-semibold text-[#e4c878]">Low-stock reorder planner {showReorder?"−":"+"}</button>{showReorder&&<div className="mt-3"><p className="text-xs text-white/50">Manual stock target; suggestions do not account for open purchase orders or demand forecasts. No stock is changed.</p><div className="mt-3 flex flex-wrap items-end gap-3"><label className="text-xs">Reorder at or below<input type="number" min="0" max="9999" value={reorderThreshold} onChange={e=>setReorderThreshold(Number(e.target.value))} className={inputClass}/></label><label className="text-xs">Target stock<input type="number" min="1" max="10000" value={reorderTarget} onChange={e=>setReorderTarget(Number(e.target.value))} className={inputClass}/></label><button type="button" disabled={!targetValid||!reorderRows.length||loadingProducts} onClick={exportReorder} className="min-h-10 rounded-lg border border-white/20 px-3 text-xs disabled:opacity-40">Export reorder plan</button></div>{!targetValid?<p className="mt-2 text-sm text-red-200">Target must be a whole number above the threshold.</p>:<><p className="mt-3 text-sm">{reorderRows.length} active products need review · {reorderRows.reduce((sum,p)=>sum+Math.max(0,reorderTarget-p.stock),0)} suggested units</p><div className="mt-2 max-h-64 overflow-auto">{reorderRows.map(p=><div key={p.id} className="flex justify-between gap-3 border-t border-white/10 py-2 text-xs"><span>{p.name}</span><span>{p.stock} left · Order {Math.max(0,reorderTarget-p.stock)}</span></div>)}</div></>}</div>}</section>}
         <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           <div className="rounded-xl border border-white/10 bg-[#11110f] p-4">
             <div className="flex items-center gap-2 text-xs text-white/50">
