@@ -5,6 +5,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, MessageSquare, Plus, Send, RefreshCw, CheckCircle2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { useTicketConversation } from "@/lib/use-ticket-conversation"
+import { getTicketDraft, updateTicketDraft, removeTicketDraft, type TicketDrafts } from "@/lib/support-workflow"
 
 type Ticket = {
   id: string
@@ -35,40 +37,41 @@ export default function SupportPage() {
   const [tickets, setTickets] = useState<Ticket[]>([])
   const [orders, setOrders] = useState<OrderOption[]>([])
   const [selectedId, setSelectedId] = useState("")
-  const [messages, setMessages] = useState<Message[]>([])
-  const [reply, setReply] = useState("")
+  const [drafts, setDrafts] = useState<TicketDrafts>({})
   const [subject, setSubject] = useState("")
   const [category, setCategory] = useState("order")
   const [orderId, setOrderId] = useState("")
   const [initialMessage, setInitialMessage] = useState("")
   const [showCreate, setShowCreate] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [loadingMessages, setLoadingMessages] = useState(false)
   const [working, setWorking] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
 
   const loadTickets = useCallback(async () => {
+    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    if (authError || !user) { router.replace("/login?next=%2Fsupport"); return }
     const { data, error: queryError } = await supabase
       .from("support_tickets")
       .select("id,ticket_number,customer_id,order_id,subject,category,initial_message,status,priority,created_at,updated_at,last_message_at")
+      .eq("customer_id", user.id)
       .order("updated_at", { ascending: false })
     if (queryError) throw queryError
     const rows = (data ?? []) as Ticket[]
     setTickets(rows)
     setSelectedId((current) => current && rows.some((row) => row.id === current) ? current : rows[0]?.id ?? "")
-  }, [supabase])
+  }, [supabase, router])
 
-  const loadMessages = useCallback(async (ticketId: string) => {
-    setLoadingMessages(true)
+  const fetchMessages = useCallback(async (ticketId: string) => {
     const { data, error: queryError } = await supabase
       .from("support_messages")
       .select("id,ticket_id,sender_id,sender_role,body,is_internal,created_at")
       .eq("ticket_id", ticketId)
+      .eq("is_internal", false)
       .order("created_at", { ascending: true })
-    if (queryError) setError("Could not load this conversation: " + queryError.message)
-    else setMessages((data ?? []) as Message[])
-    setLoadingMessages(false)
+      .order("id", { ascending: true })
+    const rows = (data ?? []) as Message[]
+    return { items: rows.filter(row => row.ticket_id === ticketId && row.is_internal === false), error: queryError ? "Could not load this conversation: " + queryError.message : "" }
   }, [supabase])
 
   useEffect(() => {
@@ -82,7 +85,7 @@ export default function SupportPage() {
       }
       if (!active) return
       const [ticketResult, orderResult] = await Promise.all([
-        supabase.from("support_tickets").select("id,ticket_number,customer_id,order_id,subject,category,initial_message,status,priority,created_at,updated_at,last_message_at").order("updated_at", { ascending: false }),
+        supabase.from("support_tickets").select("id,ticket_number,customer_id,order_id,subject,category,initial_message,status,priority,created_at,updated_at,last_message_at").eq("customer_id", user.id).order("updated_at", { ascending: false }),
         supabase.from("orders").select("id,created_at,order_status").eq("customer_id", user.id).order("created_at", { ascending: false }).limit(20),
       ])
       if (!active) return
@@ -100,15 +103,18 @@ export default function SupportPage() {
     return () => { active = false }
   }, [router, supabase])
 
-  useEffect(() => {
-    if (selectedId) void loadMessages(selectedId)
-    else setMessages([])
-  }, [selectedId, loadMessages])
-
   const selectedTicket = tickets.find((ticket) => ticket.id === selectedId) ?? null
+  const activeTicketId = selectedTicket?.id ?? ""
+  const { messages, loadingMessages, messageError, reload } = useTicketConversation(activeTicketId, fetchMessages)
+  const reply = getTicketDraft(drafts, activeTicketId).text
 
   async function createTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (working) return
+    if (subject.trim().length < 5 || initialMessage.trim().length < 10) {
+      setError("Enter a subject of at least 5 and a message of at least 10 characters.")
+      return
+    }
     setWorking(true); setError(""); setNotice("")
     try {
       const { data: { user } } = await supabase.auth.getUser()
@@ -135,11 +141,12 @@ export default function SupportPage() {
 
   async function sendReply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!selectedTicket || !reply.trim()) return
+    if (!selectedTicket || !reply.trim() || working || loadingMessages || messageError) return
     setWorking(true); setError(""); setNotice("")
     try {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.replace("/login?next=%2Fsupport"); return }
+      if (selectedTicket.customer_id !== user.id) throw new Error("This request is not part of your account.")
       const { error: insertError } = await supabase.from("support_messages").insert({
         ticket_id: selectedTicket.id,
         sender_id: user.id,
@@ -148,9 +155,9 @@ export default function SupportPage() {
         is_internal: false,
       })
       if (insertError) throw insertError
-      setReply("")
-      await Promise.all([loadMessages(selectedTicket.id), loadTickets()])
-      setNotice("Your reply was sent.")
+      setDrafts(current => removeTicketDraft(current, selectedTicket.id))
+      await Promise.all([reload(), loadTickets()])
+      setNotice("Your reply was sent to ticket #" + selectedTicket.ticket_number + ".")
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send your reply.")
     } finally {
@@ -165,7 +172,7 @@ export default function SupportPage() {
       <div className="mx-auto max-w-6xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link href="/account" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/10 px-4 text-sm text-white/65 hover:border-[#c9a96e]/40 hover:text-[#e3ca96]"><ArrowLeft className="size-4"/> My account</Link>
-          <button type="button" onClick={() => { setShowCreate((value) => !value); setError(""); setNotice("") }} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#c9a96e] px-4 text-sm font-semibold text-[#17130c]"><Plus className="size-4"/>{showCreate ? "Close form" : "New support request"}</button>
+          <button type="button" disabled={working} onClick={() => { setShowCreate((value) => !value); setError(""); setNotice("") }} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#c9a96e] px-4 text-sm font-semibold text-[#17130c]"><Plus className="size-4"/>{showCreate ? "Close form" : "New support request"}</button>
         </div>
         <div className="mt-7">
           <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-[#c9a96e]">Customer care</p>
@@ -203,8 +210,8 @@ export default function SupportPage() {
 
         <div className="mt-6 grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
           <aside className="overflow-hidden rounded-2xl border border-white/10 bg-[#11110f]">
-            <div className="flex items-center justify-between border-b border-white/10 p-4"><h2 className="font-semibold">Your requests</h2><button type="button" onClick={() => void loadTickets()} className="text-white/45 hover:text-[#e3ca96]" aria-label="Refresh requests"><RefreshCw className="size-4"/></button></div>
-            {tickets.length ? <div className="max-h-[620px] overflow-y-auto">{tickets.map((ticket) => <button type="button" key={ticket.id} onClick={() => setSelectedId(ticket.id)} className={"block w-full border-b border-white/[0.06] p-4 text-left transition " + (selectedId === ticket.id ? "bg-[#c9a96e]/[0.08]" : "hover:bg-white/[0.03]")}><div className="flex items-center justify-between gap-2"><span className="text-[10px] text-[#d8bc88]">#{ticket.ticket_number}</span><span className="text-[10px] text-white/40">{statusLabel[ticket.status] || ticket.status}</span></div><p className="mt-2 line-clamp-2 text-sm font-medium">{ticket.subject}</p><p className="mt-1 text-[10px] text-white/35">{dateLabel(ticket.updated_at)}</p></button>)}</div> : <div className="p-7 text-center"><MessageSquare className="mx-auto size-8 text-white/25"/><p className="mt-3 text-sm text-white/60">No support requests yet</p><p className="mt-1 text-xs text-white/35">Create a request when you need help.</p></div>}
+            <div className="flex items-center justify-between border-b border-white/10 p-4"><h2 className="font-semibold">Your requests</h2><button type="button" disabled={working} onClick={() => { void loadTickets().catch(() => setError("Could not refresh your requests.")); void reload() }} className="text-white/45 hover:text-[#e3ca96]" aria-label="Refresh requests"><RefreshCw className="size-4"/></button></div>
+            {tickets.length ? <div className="max-h-[620px] overflow-y-auto">{tickets.map((ticket) => <button type="button" key={ticket.id} disabled={working} aria-pressed={activeTicketId === ticket.id} onClick={() => setSelectedId(ticket.id)} className={"block w-full border-b border-white/[0.06] p-4 text-left transition " + (selectedId === ticket.id ? "bg-[#c9a96e]/[0.08]" : "hover:bg-white/[0.03]")}><div className="flex items-center justify-between gap-2"><span className="text-[10px] text-[#d8bc88]">#{ticket.ticket_number}</span><span className="text-[10px] text-white/40">{statusLabel[ticket.status] || ticket.status}</span></div><p className="mt-2 line-clamp-2 text-sm font-medium">{ticket.subject}</p><p className="mt-1 text-[10px] text-white/35">{dateLabel(ticket.updated_at)}</p></button>)}</div> : <div className="p-7 text-center"><MessageSquare className="mx-auto size-8 text-white/25"/><p className="mt-3 text-sm text-white/60">No support requests yet</p><p className="mt-1 text-xs text-white/35">Create a request when you need help.</p></div>}
           </aside>
 
           <section className="flex min-h-[520px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#11110f]">
@@ -212,9 +219,9 @@ export default function SupportPage() {
               <div className="border-b border-white/10 p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] uppercase tracking-[0.2em] text-[#c9a96e]">Ticket #{selectedTicket.ticket_number}</p><h2 className="mt-2 text-lg font-semibold">{selectedTicket.subject}</h2><p className="mt-1 text-xs capitalize text-white/40">{selectedTicket.category} · Created {dateLabel(selectedTicket.created_at)}</p></div><span className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-white/65">{statusLabel[selectedTicket.status] || selectedTicket.status}</span></div></div>
               <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
                 <article className="max-w-[92%] rounded-2xl rounded-tl-sm border border-[#c9a96e]/20 bg-[#c9a96e]/[0.06] p-4"><p className="text-[10px] text-[#d8bc88]">You · {dateLabel(selectedTicket.created_at)}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/80">{selectedTicket.initial_message}</p></article>
-                {loadingMessages ? <p className="text-sm text-white/40">Loading replies…</p> : messages.map((message) => <article key={message.id} className={"max-w-[92%] rounded-2xl p-4 " + (message.sender_role === "staff" ? "ml-auto rounded-tr-sm border border-white/10 bg-white/[0.04]" : "rounded-tl-sm border border-[#c9a96e]/20 bg-[#c9a96e]/[0.06]")}><p className="text-[10px] text-white/40">{message.sender_role === "staff" ? "Timora Support" : "You"} · {dateLabel(message.created_at)}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/80">{message.body}</p></article>)}
+                {loadingMessages ? <p className="text-sm text-white/40">Loading replies…</p> : messageError ? <div role="alert" className="text-sm text-red-200">{messageError} <button type="button" onClick={() => void reload()} className="ml-2 underline">Retry</button></div> : messages.map((message) => <article key={message.id} className={"max-w-[92%] rounded-2xl p-4 " + (message.sender_role === "staff" ? "ml-auto rounded-tr-sm border border-white/10 bg-white/[0.04]" : "rounded-tl-sm border border-[#c9a96e]/20 bg-[#c9a96e]/[0.06]")}><p className="text-[10px] text-white/40">{message.sender_role === "staff" ? "Timora Support" : "You"} · {dateLabel(message.created_at)}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/80">{message.body}</p></article>)}
               </div>
-              {["resolved", "closed"].includes(selectedTicket.status) ? <div className="border-t border-white/10 p-4 text-center text-xs text-white/45"><CheckCircle2 className="mx-auto mb-2 size-5 text-emerald-300"/>This request is {selectedTicket.status}. Contact support if you need further help.</div> : <form onSubmit={sendReply} className="flex items-end gap-2 border-t border-white/10 p-3 sm:p-4"><textarea value={reply} onChange={(event) => setReply(event.target.value)} rows={2} maxLength={3000} placeholder="Write a reply…" required className="min-h-12 flex-1 resize-y rounded-xl border border-white/10 bg-black/25 p-3 text-sm text-white outline-none focus:border-[#c9a96e]"/><button type="submit" disabled={working || !reply.trim()} aria-label="Send reply" className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#c9a96e] text-[#17130c] disabled:opacity-50"><Send className="size-4"/></button></form>}
+              {["resolved", "closed"].includes(selectedTicket.status) ? <div className="border-t border-white/10 p-4 text-center text-xs text-white/45"><CheckCircle2 className="mx-auto mb-2 size-5 text-emerald-300"/>This request is {selectedTicket.status}. Contact support if you need further help.</div> : <form onSubmit={sendReply} className="flex items-end gap-2 border-t border-white/10 p-3 sm:p-4"><textarea aria-label={"Reply to ticket " + selectedTicket.ticket_number} value={reply} disabled={working} onChange={(event) => setDrafts(current => updateTicketDraft(current, activeTicketId, { text: event.target.value }))} rows={2} maxLength={3000} placeholder="Write a reply…" required className="min-h-12 flex-1 resize-y rounded-xl border border-white/10 bg-black/25 p-3 text-sm text-white outline-none focus:border-[#c9a96e]"/><button type="submit" disabled={working || loadingMessages || Boolean(messageError) || !reply.trim()} aria-label="Send reply" className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#c9a96e] text-[#17130c] disabled:opacity-50"><Send className="size-4"/></button></form>}
             </> : <div className="grid flex-1 place-items-center p-8 text-center"><div><MessageSquare className="mx-auto size-9 text-white/25"/><h2 className="mt-3 font-medium">Choose a request</h2><p className="mt-1 text-sm text-white/40">Select a ticket or create a new support request.</p></div></div>}
           </section>
         </div>

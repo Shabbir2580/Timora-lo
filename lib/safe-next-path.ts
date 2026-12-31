@@ -16,3 +16,9 @@ export function getSafeNextPath(value: string | null): string {
     return "/"
   }
 }
+
+export function getSafeNotificationHref(value: unknown): string {
+  if (typeof value !== "string") return "/account"
+  const path = getSafeNextPath(value)
+  return path === "/" && value !== "/" ? "/account" : path
+}

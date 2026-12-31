@@ -10,6 +10,7 @@ import {
   ShoppingBag, Star, Users, Wallet, AlertTriangle, ExternalLink, Sparkles,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { getSafeNotificationHref } from "@/lib/safe-next-path"
 
 type Role = "admin" | "employee"
 type OrderRow = {
@@ -438,7 +439,7 @@ export default function AdminDashboardPage() {
 
           <section className="mt-5 rounded-2xl border border-[#d9b65d]/15 bg-[#101112] p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 text-sm font-semibold"><Bell className="size-4 text-[#d9b65d]"/>Recent notifications</h2><p className="mt-1 text-xs text-white/40">{notificationWarning ? "Updates temporarily unavailable" : `${unreadNotificationCount} unread update(s)`}</p></div><Link href="/notifications" className="text-xs font-medium text-[#e4cc8d] hover:text-white">View all</Link></div>
-            {staffNotifications.length ? <div className="mt-3 space-y-2">{staffNotifications.slice(0,4).map((item)=><Link key={item.id} href={item.href?.startsWith("/") && !item.href.startsWith("//") ? item.href : "/notifications"} className={`block rounded-xl border p-3 ${item.read_at ? "border-white/[0.07] bg-black/10" : "border-[#d9b65d]/20 bg-[#d9b65d]/[0.045]"}`}><div className="flex items-start justify-between gap-3"><p className="text-xs font-semibold">{item.title}</p>{!item.read_at && <span className="mt-1 size-2 shrink-0 rounded-full bg-[#d9b65d]"/>}</div><p className="mt-1 text-xs text-white/45">{item.message}</p></Link>)}</div> : <p className="mt-3 rounded-xl border border-dashed border-white/10 p-4 text-center text-xs text-white/40">{notificationWarning ? "Could not load notifications. Use Refresh to try again." : "No notifications yet. New task assignments and updates will appear here."}</p>}
+            {staffNotifications.length ? <div className="mt-3 space-y-2">{staffNotifications.slice(0,4).map((item)=><Link key={item.id} href={getSafeNotificationHref(item.href)} className={`block rounded-xl border p-3 ${item.read_at ? "border-white/[0.07] bg-black/10" : "border-[#d9b65d]/20 bg-[#d9b65d]/[0.045]"}`}><div className="flex items-start justify-between gap-3"><p className="text-xs font-semibold">{item.title}</p>{!item.read_at && <span className="mt-1 size-2 shrink-0 rounded-full bg-[#d9b65d]"/>}</div><p className="mt-1 text-xs text-white/45">{item.message}</p></Link>)}</div> : <p className="mt-3 rounded-xl border border-dashed border-white/10 p-4 text-center text-xs text-white/40">{notificationWarning ? "Could not load notifications. Use Refresh to try again." : "No notifications yet. New task assignments and updates will appear here."}</p>}
           </section>
 
           {role === "employee" && <section className="mt-5 rounded-2xl border border-[#d9b65d]/20 bg-[#101112] p-5 sm:p-6">

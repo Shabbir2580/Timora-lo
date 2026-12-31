@@ -55,3 +55,10 @@ Local frozen-lockfile install, TypeScript, migration-contract, auth-return-path,
 - Do not add extra paid infrastructure based solely on feature count; benchmark staging with synthetic products and orders. For scale, reduce client-side full-table counting and use permission-scoped server aggregates. Measure before changing providers.
 - After source checks, preview and signed-in staging checks, review the diff; merge/deploy only after explicit owner direction. Roll back with a repeatable previous deployment and reversible database plan. Recheck logs and error rates after any release.
 - These are release gates and a staged plan, not a claim that live behaviour, payment setup or all future features have been verified.
+
+## Batch 2 — customer care and notifications
+
+- Customer and staff support conversations now ignore late responses from a different ticket, show an explicit retry on errors, and keep drafts scoped to their own tickets. Customer support queries only the current account's tickets and expressly excludes internal messages. Staff internal-note visibility is explicit; converting a nonempty internal draft to a public reply requires confirmation.
+- Staff support can focus on open/in-progress tickets, filter priority and choose priority/oldest or newest ordering; ticket lists no longer silently stop at 300. Selected details and drafts stay tied to the visible ticket. Database role/RLS policies remain the security boundary and must still be verified in staging.
+- Notification centre now shows accurate database unread counts, unread-only/all filters, 50-row pagination, refresh and retry, and safe internal detail links. Mark-read actions are scoped to the signed-in account. The staff dashboard uses the same safe-link rule.
+- Synthetic test cases: type a private note in ticket A, switch to B, verify B is empty and the A draft is preserved; rapidly switch between tickets and verify only the selected response renders; confirm staff queue priority/oldest order; with 130 notifications, see exact unread totals and access page 3. Do not run write-capable tests against a production database.
