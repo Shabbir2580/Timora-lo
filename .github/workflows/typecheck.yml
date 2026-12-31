@@ -43,6 +43,8 @@ jobs:
         run: pnpm check:csv
       - name: Bulk product import regression checks
         run: pnpm check:product-import
+      - name: Role-aware task queue checks
+        run: pnpm check:task-priority
       # Validate the refund-aware admin dashboard and finance reports as part of every main push.
       - name: TypeScript validation
         run: pnpm exec tsc --noEmit

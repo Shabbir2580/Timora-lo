@@ -8,6 +8,7 @@ import {
   LoaderCircle, MessageSquareText, Plus, RefreshCw, Search, ShieldCheck, Users,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { prioritizeTasks } from "@/lib/task-priority"
 
 type Role = "admin" | "employee"
 type TaskStatus = "todo" | "in_progress" | "submitted" | "needs_changes" | "done"
@@ -76,7 +77,8 @@ export default function AdminTasksPage() {
   const [taskSearch, setTaskSearch] = useState("")
   const [taskStatusFilter, setTaskStatusFilter] = useState<"all" | TaskStatus>("all")
   const [taskPriorityFilter, setTaskPriorityFilter] = useState<"all" | Priority>("all")
-  const [taskDueFilter, setTaskDueFilter] = useState<"all" | "overdue" | "upcoming" | "no_date">("all")
+  const [taskDueFilter, setTaskDueFilter] = useState<"all" | "today" | "overdue" | "upcoming" | "no_date">("all")
+  const [sortBy, setSortBy] = useState<"focus" | "deadline">("focus")
   const [priority, setPriority] = useState<Priority>("normal")
   const [dueDate, setDueDate] = useState("")
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({})
@@ -259,7 +261,7 @@ export default function AdminTasksPage() {
     nextWeek.setDate(nextWeek.getDate() + 7)
     const nextWeekKey = `${nextWeek.getFullYear()}-${String(nextWeek.getMonth() + 1).padStart(2, "0")}-${String(nextWeek.getDate()).padStart(2, "0")}`
 
-    return taskListTasks.filter((task) => {
+    const matchingTasks = taskListTasks.filter((task) => {
       const searchableText = `${task.title} ${task.description ?? ""}`.toLocaleLowerCase()
       const overdue = !!task.due_date && task.due_date < today && task.status !== "done"
       const upcoming = !!task.due_date && task.due_date >= today && task.due_date <= nextWeekKey && task.status !== "done"
@@ -268,13 +270,15 @@ export default function AdminTasksPage() {
       const matchesPriority = taskPriorityFilter === "all" || task.priority === taskPriorityFilter
       const matchesDueDate =
         taskDueFilter === "all" ||
+        (taskDueFilter === "today" && task.due_date === today && task.status !== "done") ||
         (taskDueFilter === "overdue" && overdue) ||
         (taskDueFilter === "upcoming" && upcoming) ||
         (taskDueFilter === "no_date" && !task.due_date)
 
       return matchesSearch && matchesStatus && matchesPriority && matchesDueDate
     })
-  }, [taskListTasks, taskSearch, taskStatusFilter, taskPriorityFilter, taskDueFilter])
+    return sortBy === "focus" && role ? prioritizeTasks(matchingTasks, today, role) : matchingTasks
+  }, [taskListTasks, taskSearch, taskStatusFilter, taskPriorityFilter, taskDueFilter, sortBy, role])
   const taskCounts = useMemo(() => ({
     assigned: activeTasks.length,
     todo: activeTasks.filter((task) => task.status === "todo").length,
@@ -356,7 +360,22 @@ export default function AdminTasksPage() {
       </section>}
 
       <section className="mt-7 space-y-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">{role === "admin" ? (taskEmployeeFilter === "all" ? "Today's work & unfinished assignments" : `Work for ${staff.find((member) => member.user_id === taskEmployeeFilter)?.display_name || "selected employee"}`) : "Today's work & unfinished assignments"}</h2><p className="mt-1 text-xs text-white/35">Shows unfinished assignments plus tasks due or created today. Older approved tasks are permanently deleted after 30 days.</p></div><div className="flex items-center gap-2"><span className="text-xs text-white/40">{filteredTasks.length} of {taskListTasks.length} task(s)</span></div></div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">{role === "admin" ? (taskEmployeeFilter === "all" ? "Today's work & unfinished assignments" : `Work for ${staff.find((member) => member.user_id === taskEmployeeFilter)?.display_name || "selected employee"}`) : "Today's work & unfinished assignments"}</h2><p className="mt-1 text-xs text-white/35">Shows unfinished assignments plus tasks due or created today. Focus order highlights work that needs attention first. Older approved tasks are permanently deleted after 30 days.</p></div><div className="flex items-center gap-2"><span className="text-xs text-white/40">{filteredTasks.length} of {taskListTasks.length} task(s)</span></div></div>
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#d9b65d]/20 bg-[#101112] p-3">
+          <span className="mr-1 text-xs font-medium text-[#e4cc8d]">Quick focus</span>
+          {([
+            { label: "All work", status: "all", due: "all", priority: "all" },
+            { label: "Due today", status: "all", due: "today", priority: "all" },
+            { label: "Overdue", status: "all", due: "overdue", priority: "all" },
+            { label: role === "admin" ? "Review submissions" : "Changes requested", status: role === "admin" ? "submitted" : "needs_changes", due: "all", priority: "all" },
+          ] as const).map((preset) => {
+            const active = taskStatusFilter === preset.status && taskDueFilter === preset.due && taskPriorityFilter === preset.priority && !taskSearch
+            return <button key={preset.label} type="button" aria-pressed={active} onClick={() => { setTaskSearch(""); setTaskStatusFilter(preset.status); setTaskDueFilter(preset.due); setTaskPriorityFilter(preset.priority) }} className={`min-h-10 rounded-full border px-3 text-xs focus-visible:outline-2 focus-visible:outline-[#d9b65d] ${active ? "border-[#d9b65d]/60 bg-[#d9b65d]/15 text-[#e4cc8d]" : "border-white/10 text-white/65 hover:border-[#d9b65d]/35"}`}>{preset.label}</button>
+          })}
+          <label className="ml-auto flex min-h-10 items-center gap-2 text-xs text-white/60">Sort by
+            <select value={sortBy} onChange={event => setSortBy(event.target.value as typeof sortBy)} className="min-h-10 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white"><option value="focus">Focus</option><option value="deadline">Deadline</option></select>
+          </label>
+        </div>
         <div className="grid gap-3 rounded-2xl border border-white/[0.08] bg-[#101112] p-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.6fr)_repeat(3,minmax(130px,1fr))_auto]">
           <label className="relative block sm:col-span-2 xl:col-span-1">
             <span className="sr-only">Search tasks</span>
@@ -384,6 +403,7 @@ export default function AdminTasksPage() {
           <label className="block text-[11px] text-white/45">Deadline
             <select value={taskDueFilter} onChange={(event) => setTaskDueFilter(event.target.value as typeof taskDueFilter)} className="mt-1 min-h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white outline-none focus:border-[#d9b65d]">
               <option value="all">Any deadline</option>
+              <option value="today">Due today</option>
               <option value="overdue">Overdue</option>
               <option value="upcoming">Due within 7 days</option>
               <option value="no_date">No due date</option>

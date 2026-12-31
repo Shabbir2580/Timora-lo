@@ -1,6 +1,10 @@
 import type { MetadataRoute } from "next"
 import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 
+// Regenerate so newly published products and transient lookup failures do not
+// leave a build-time sitemap frozen until the next deployment.
+export const revalidate = 3600
+
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://timora-by-sk.vercel.app").replace(/\/$/, "")
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

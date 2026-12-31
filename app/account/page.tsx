@@ -24,6 +24,7 @@ export default function AccountPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  const [loadError, setLoadError] = useState(false)
   const [notice, setNotice] = useState("")
   const [email, setEmail] = useState("")
   const [name, setName] = useState("")
@@ -31,22 +32,32 @@ export default function AccountPage() {
   const [editing, setEditing] = useState(false)
   const [addresses, setAddresses] = useState<Address[]>([])
   const [orders, setOrders] = useState<Order[]>([])
+  const [totalOrders, setTotalOrders] = useState<number | null>(null)
+  const [activeOrders, setActiveOrders] = useState<number | null>(null)
+  const [addressCount, setAddressCount] = useState<number | null>(null)
+  const [ordersAvailable, setOrdersAvailable] = useState(false)
 
   const load = useCallback(async () => {
-    setLoading(true); setError("")
+    setLoading(true); setError(""); setLoadError(false)
     const { data: { user }, error: authError } = await supabase.auth.getUser()
     if (authError || !user) { router.replace("/login?next=%2Faccount"); return }
     setEmail(user.email ?? "")
     setName(typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : typeof user.user_metadata?.name === "string" ? user.user_metadata.name : "")
     setPhone(typeof user.user_metadata?.phone === "string" ? user.user_metadata.phone : "")
-    const [addressResult, orderResult] = await Promise.all([
-      supabase.from("addresses").select("id,full_name,phone,address,landmark,city,state,pincode,address_label,is_default").eq("user_id", user.id).order("is_default", { ascending: false }).order("created_at", { ascending: false }),
-      supabase.from("orders").select("id,order_status,payment_status,total_paise,created_at").eq("customer_id", user.id).order("created_at", { ascending: false }).limit(6),
+    const [addressResult, orderResult, activeResult] = await Promise.all([
+      supabase.from("addresses").select("id,full_name,phone,address,landmark,city,state,pincode,address_label,is_default", { count: "exact" }).eq("user_id", user.id).order("is_default", { ascending: false }).order("created_at", { ascending: false }).limit(2),
+      supabase.from("orders").select("id,order_status,payment_status,total_paise,created_at", { count: "exact" }).eq("customer_id", user.id).order("created_at", { ascending: false }).limit(6),
+      supabase.from("orders").select("id", { count: "exact", head: true }).eq("customer_id", user.id).in("order_status", ["confirmed", "processing", "shipped"]),
     ])
-    if (addressResult.error) setError("Your profile loaded, but saved addresses could not be loaded.")
-    else setAddresses((addressResult.data ?? []) as Address[])
-    if (orderResult.error) setError((current) => current || "Your profile loaded, but recent orders could not be loaded.")
-    else setOrders((orderResult.data ?? []) as Order[])
+    setAddressCount(addressResult.error ? null : addressResult.count)
+    setTotalOrders(orderResult.error ? null : orderResult.count)
+    setActiveOrders(activeResult.error ? null : activeResult.count)
+    setOrdersAvailable(!orderResult.error)
+    setAddresses(addressResult.error ? [] : (addressResult.data ?? []) as Address[])
+    setOrders(orderResult.error ? [] : (orderResult.data ?? []) as Order[])
+    if (addressResult.error || orderResult.error || activeResult.error) {
+      setLoadError(true)
+    }
     setLoading(false)
   }, [router, supabase])
 
@@ -80,7 +91,7 @@ export default function AccountPage() {
     { href: "/rewards", title: "Rewards & referrals", detail: "Earn points and invite friends", icon: Gift },
     { href: "/notifications", title: "Notifications", detail: "Payment and order progress updates", icon: Bell },
     { href: "/compare", title: "Compare products", detail: "Review saved products side by side", icon: GitCompareArrows },
-    { href: "/checkout", title: "Buy again", detail: "Find your next favourite", icon: ShoppingBag },
+    { href: "/products", title: "Continue shopping", detail: "Find your next favourite", icon: ShoppingBag },
     { href: "/returns", title: "Returns & help", detail: "Start a return or refund request", icon: RefreshCw },
     { href: "/support", title: "Support tickets", detail: "Create and track a support request", icon: MessageSquare },
   ]
@@ -95,6 +106,7 @@ export default function AccountPage() {
           <Link href="/" className="inline-flex min-h-10 items-center gap-2 self-start rounded-full border border-white/10 px-4 text-sm text-white/70 transition hover:border-[#c9a96e]/50 hover:text-[#e3ca96]">Continue shopping <ArrowRight className="size-4"/></Link>
         </div>
 
+        {loadError && <p role="alert" className="mb-4 rounded-xl border border-amber-300/25 bg-amber-300/10 p-3 text-sm text-amber-100">Some account details could not be loaded. <button type="button" disabled={editing || saving} onClick={() => void load()} className="ml-2 min-h-8 underline disabled:opacity-50">Refresh account</button></p>}
         {error && <p role="alert" className="mb-4 rounded-xl border border-red-400/25 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
         {notice && <p role="status" className="mb-4 rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-3 text-sm text-emerald-200">{notice}</p>}
 
@@ -109,19 +121,19 @@ export default function AccountPage() {
         </section>
 
         <section className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-5"><div className="flex items-center gap-2 text-xs text-white/45"><Package className="size-4 text-[#c9a96e]"/> Total orders</div><p className="mt-3 text-3xl font-semibold">{orders.length > 5 ? "5+" : orders.length}</p><Link href="/orders" className="mt-2 inline-flex items-center text-xs text-[#d8bc88]">View orders <ChevronRight className="size-3"/></Link></div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-5"><div className="flex items-center gap-2 text-xs text-white/45"><Truck className="size-4 text-[#c9a96e]"/> In progress</div><p className="mt-3 text-3xl font-semibold">{orders.filter(o=>["confirmed","processing","shipped"].includes(o.order_status)).length}</p><p className="mt-2 text-xs text-white/35">Orders being prepared or delivered</p></div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-5"><div className="flex items-center gap-2 text-xs text-white/45"><MapPin className="size-4 text-[#c9a96e]"/> Saved addresses</div><p className="mt-3 text-3xl font-semibold">{addresses.length}</p><p className="mt-2 text-xs text-white/35">Ready for faster checkout</p></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-5"><div className="flex items-center gap-2 text-xs text-white/45"><Package className="size-4 text-[#c9a96e]"/> Total orders</div><p className="mt-3 text-3xl font-semibold">{totalOrders ?? "—"}</p><Link href="/orders" className="mt-2 inline-flex items-center text-xs text-[#d8bc88]">View orders <ChevronRight className="size-3"/></Link></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-5"><div className="flex items-center gap-2 text-xs text-white/45"><Truck className="size-4 text-[#c9a96e]"/> In progress</div><p className="mt-3 text-3xl font-semibold">{activeOrders ?? "—"}</p><p className="mt-2 text-xs text-white/35">Orders being prepared or delivered</p></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-5"><div className="flex items-center gap-2 text-xs text-white/45"><MapPin className="size-4 text-[#c9a96e]"/> Saved addresses</div><p className="mt-3 text-3xl font-semibold">{addressCount ?? "—"}</p><p className="mt-2 text-xs text-white/35">Ready for faster checkout</p></div>
         </section>
 
         <section className="mt-8"><div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">Quick links</h2><span className="text-xs text-white/35">Everything you need</span></div><div className="grid gap-3 sm:grid-cols-2">{shortcuts.map(({href,title,detail,icon:Icon})=><Link key={href} href={href} className="group flex min-h-24 items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.025] p-4 transition hover:border-[#c9a96e]/40 hover:bg-[#c9a96e]/[0.05]"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#c9a96e]/10 text-[#d8bc88]"><Icon className="size-5"/></span><span className="min-w-0 flex-1"><span className="block font-medium">{title}</span><span className="mt-1 block text-xs text-white/45">{detail}</span></span><ChevronRight className="size-4 text-white/30 transition group-hover:translate-x-1 group-hover:text-[#d8bc88]"/></Link>)}</div></section>
 
         <section className="mt-8 grid gap-6 lg:grid-cols-[1.2fr_.8fr]">
           <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-5 sm:p-6"><div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Recent orders</h2><p className="mt-1 text-xs text-white/40">Your latest purchases at a glance</p></div><Link href="/orders" className="text-xs text-[#d8bc88] hover:text-white">See all</Link></div>
-            {orders.length ? <div className="mt-4 divide-y divide-white/10">{orders.slice(0,4).map(order=><div key={order.id} className="flex flex-wrap items-center justify-between gap-3 py-4"><div className="min-w-0"><p className="font-mono text-xs text-white/65">#{order.id.slice(0,8).toUpperCase()}</p><p className="mt-1 text-xs text-white/35">{date(order.created_at)}</p></div><div className="text-right"><p className="text-sm font-semibold">{money(order.total_paise)}</p><p className="mt-1 text-[10px] capitalize text-[#d8bc88]">{order.order_status.replace(/_/g," ")}</p></div></div>)}</div> : <div className="mt-5 rounded-xl border border-dashed border-white/10 p-6 text-center"><Package className="mx-auto size-7 text-white/25"/><p className="mt-2 text-sm text-white/60">No orders yet</p><Link href="/products" className="mt-3 inline-flex text-sm text-[#d8bc88]">Explore the collection <ArrowRight className="ml-1 size-4"/></Link></div>}
+            {!ordersAvailable ? <p className="mt-4 text-sm text-white/55">Recent orders are temporarily unavailable.</p> : orders.length ? <div className="mt-4 divide-y divide-white/10">{orders.slice(0,4).map(order=><Link href={`/orders/${order.id}`} key={order.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-4 hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-ring"><div className="min-w-0"><p className="font-mono text-xs text-white/65">#{order.id.slice(0,8).toUpperCase()}</p><p className="mt-1 text-xs text-white/35">{date(order.created_at)}</p></div><div className="text-right"><p className="text-sm font-semibold">{money(order.total_paise)}</p><p className="mt-1 text-[10px] capitalize text-[#d8bc88]">{order.order_status.replace(/_/g," ")}</p></div></Link>)}</div> : <div className="mt-5 rounded-xl border border-dashed border-white/10 p-6 text-center"><Package className="mx-auto size-7 text-white/25"/><p className="mt-2 text-sm text-white/60">No orders yet</p><Link href="/products" className="mt-3 inline-flex text-sm text-[#d8bc88]">Explore the collection <ArrowRight className="ml-1 size-4"/></Link></div>}
           </div>
           <div className="space-y-4">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-5"><div className="flex items-center gap-2"><MapPin className="size-5 text-[#c9a96e]"/><h2 className="font-semibold">Saved addresses</h2></div>{addresses.length ? <div className="mt-4 space-y-3">{addresses.slice(0,2).map(address=><div key={address.id} className="rounded-xl border border-white/10 p-3"><div className="flex items-center gap-2"><span className="text-sm font-medium">{address.address_label || "Address"}</span>{address.is_default && <span className="rounded-full bg-[#c9a96e]/10 px-2 py-0.5 text-[9px] text-[#d8bc88]">Default</span>}</div><p className="mt-1 text-xs leading-5 text-white/50">{address.full_name} · {address.phone}<br/>{address.address}{address.landmark ? ", "+address.landmark : ""}, {address.city}, {address.state} {address.pincode}</p></div>)}</div> : <p className="mt-3 text-sm text-white/45">Save your first address during checkout for a faster next purchase.</p>}<Link href="/addresses" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full border border-[#c9a96e]/30 px-4 text-xs text-[#d8bc88] hover:bg-[#c9a96e]/10"><MapPin className="size-3"/> Manage addresses</Link></div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-5"><div className="flex items-center gap-2"><MapPin className="size-5 text-[#c9a96e]"/><h2 className="font-semibold">Saved addresses</h2></div>{addressCount === null ? <p className="mt-3 text-sm text-white/45">Saved addresses are temporarily unavailable.</p> : addresses.length ? <div className="mt-4 space-y-3">{addresses.slice(0,2).map(address=><div key={address.id} className="rounded-xl border border-white/10 p-3"><div className="flex items-center gap-2"><span className="text-sm font-medium">{address.address_label || "Address"}</span>{address.is_default && <span className="rounded-full bg-[#c9a96e]/10 px-2 py-0.5 text-[9px] text-[#d8bc88]">Default</span>}</div><p className="mt-1 text-xs leading-5 text-white/50">{address.full_name} · {address.phone}<br/>{address.address}{address.landmark ? ", "+address.landmark : ""}, {address.city}, {address.state} {address.pincode}</p></div>)}</div> : <p className="mt-3 text-sm text-white/45">Save your first address during checkout for a faster next purchase.</p>}<Link href="/addresses" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full border border-[#c9a96e]/30 px-4 text-xs text-[#d8bc88] hover:bg-[#c9a96e]/10"><MapPin className="size-3"/> Manage addresses</Link></div>
             <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-5"><div className="flex items-center gap-2"><ShieldCheck className="size-5 text-[#c9a96e]"/><h2 className="font-semibold">Account & security</h2></div><p className="mt-2 text-xs leading-5 text-white/45">Your account is protected by Timora sign-in. Keep your contact details current for delivery updates.</p><Link href="/login" className="mt-3 inline-flex items-center gap-2 text-xs text-[#d8bc88]">Sign-in options <ArrowRight className="size-3"/></Link><button onClick={signOut} className="mt-4 flex min-h-10 w-full items-center gap-2 rounded-xl border border-red-300/20 px-3 text-sm text-red-200 transition hover:bg-red-400/10"><LogOut className="size-4"/> Sign out</button></div>
           </div>
         </section>

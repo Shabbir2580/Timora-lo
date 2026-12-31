@@ -10,7 +10,8 @@
     "check:db-migrations": "node scripts/check-db-migrations.mjs",
     "check:auth-redirects": "node --experimental-strip-types scripts/check-auth-redirects.mjs",
     "check:csv": "node --experimental-strip-types scripts/check-csv.mjs",
-    "check:product-import": "node --experimental-strip-types scripts/check-product-import.mjs"
+    "check:product-import": "node --experimental-strip-types scripts/check-product-import.mjs",
+    "check:task-priority": "node --experimental-strip-types scripts/check-task-priority.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

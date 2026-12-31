@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import Link from "next/link"
-import Image from "next/image"
+import { SmartImage } from "./smart-image"
 import { useRouter } from "next/navigation"
 import { Search, Clock, TrendingUp, X } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -31,6 +31,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
   const [categoriesLoaded, setCategoriesLoaded] = useState(false)
   const router = useRouter()
   const containerRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const suggestionsId = useId()
 
   useEffect(() => {
@@ -94,7 +95,10 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
       }
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false)
+      if (event.key === "Escape" && containerRef.current?.contains(document.activeElement)) {
+        inputRef.current?.focus()
+        setOpen(false)
+      }
     }
     document.addEventListener("pointerdown", handlePointerDown)
     document.addEventListener("keydown", handleKeyDown)
@@ -185,8 +189,30 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
     router.push(`/products?q=${encodeURIComponent(normalized)}`)
   }
 
+  function clearHistory() {
+    setRecentSearches([])
+    try { window.localStorage.removeItem(RECENT_SEARCHES_KEY) } catch { /* Search still works. */ }
+    inputRef.current?.focus()
+  }
+
+  function changeQuery(value: string) {
+    setQuery(value)
+    setMatches([])
+    setSearchError(false)
+    setLoading(true)
+    setOpen(true)
+  }
+
   return (
-    <div ref={containerRef} className={cn("relative", className)} onBlur={(event)=>{if(event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))setOpen(false)}}>
+    <div
+      ref={containerRef}
+      className={cn("relative", className)}
+      onBlur={(event) => {
+        // The outside pointer handler already closes the menu. Avoid removing
+        // a suggestion before touch browsers activate it.
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -202,13 +228,13 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
         )}>
           <button type="submit" aria-label="Submit search" disabled={!query.trim()} className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground disabled:opacity-60"><Search className="size-4" aria-hidden /></button>
           <input
+            ref={inputRef}
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => changeQuery(e.target.value)}
             onFocus={() => setOpen(true)}
             placeholder="Search products and categories..."
             aria-label="Search products"
-            aria-expanded={open}
             aria-controls={open ? suggestionsId : undefined}
             maxLength={120}
             className={cn("min-w-0 w-full bg-transparent text-sm outline-none", luxury ? "text-[#f5f1e8] placeholder:text-white/45" : "placeholder:text-muted-foreground")}
@@ -216,9 +242,9 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
           {query && (
             <button
               type="button"
-              onClick={() => setQuery("")}
+              onClick={() => { changeQuery(""); inputRef.current?.focus() }}
               aria-label="Clear search"
-              className="text-muted-foreground hover:text-foreground"
+              className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
               <X className="size-4" aria-hidden />
             </button>
@@ -227,7 +253,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
       </form>
 
       {open && (
-        <div id={suggestionsId} className={cn(
+        <div id={suggestionsId} role="region" aria-label="Search suggestions" className={cn(
           "absolute top-full z-[80] mt-2 max-h-[min(72vh,560px)] overflow-y-auto overscroll-contain rounded-2xl border shadow-[0_24px_70px_rgba(0,0,0,0.62)]",
           luxury
             ? "left-0 right-0 w-full 2xl:left-auto 2xl:w-[min(420px,calc(100vw-24px))] border-[#d4af37]/30 bg-[#11110f] text-[#f5f1e8] ring-1 ring-white/[0.04]"
@@ -239,6 +265,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   <Clock className="size-3.5" aria-hidden /> Recent searches
                 </p>
+                {recentSearches.length > 0 && <button type="button" onClick={clearHistory} className="mb-2 min-h-8 text-xs text-muted-foreground underline hover:text-foreground">Clear recent searches</button>}
                 <ul className="space-y-1">
                   {recentSearches.length === 0 && <li className="px-2.5 py-2 text-xs text-muted-foreground">Your recent searches will appear here.</li>}
                   {recentSearches.map((term) => (
@@ -304,7 +331,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
                         className={cn("flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors", luxury ? "hover:bg-white/[0.06]" : "hover:bg-accent")}
                       >
                         <div className={cn("grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border", luxury ? "border-white/10 bg-[#1b1913]" : "border-border bg-secondary")}>
-                          <Image src={image} alt="" width={48} height={48} unoptimized className="size-12 object-contain p-1" />
+                          <SmartImage src={image} alt="" className="size-12 object-contain p-1" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium">{product.name}</p>

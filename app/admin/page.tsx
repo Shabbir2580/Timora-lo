@@ -55,11 +55,12 @@ export default function AdminDashboardPage() {
   const [checking, setChecking] = useState(true)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [notificationWarning, setNotificationWarning] = useState(false)
   const [orders, setOrders] = useState<OrderRow[]>([])
   const [products, setProducts] = useState<ProductRow[]>([])
   const [metrics, setMetrics] = useState({
     orders: 0, pending: 0, products: 0, activeProducts: 0, lowStockCount: 0,
-    customers: 0, reviews: 0, coupons: 0, employees: 0, revenue: 0,
+    customers: 0, reviews: 0, pendingReviews: 0, coupons: 0, employees: 0, revenue: 0,
     monthlyRevenue: 0, previousMonthRevenue: 0, lifetimeRefundPaise: 0, monthlyRefundPaise: 0, paidOrders: 0, monthlyOrders: 0,
     paymentAuditCount: 0, paymentAuditPaise: 0,
   })
@@ -79,10 +80,9 @@ export default function AdminDashboardPage() {
         supabase.from("customer_notifications").select("id,title,message,href,created_at,read_at").eq("customer_id", currentUser.id).order("created_at", { ascending: false }).limit(5),
         supabase.from("customer_notifications").select("id", { count: "exact", head: true }).eq("customer_id", currentUser.id).is("read_at", null),
       ])
-      if (notificationRows.error) throw notificationRows.error
-      if (unreadNotifications.error) throw unreadNotifications.error
-      setStaffNotifications((notificationRows.data ?? []) as typeof staffNotifications)
-      setUnreadNotificationCount(unreadNotifications.count ?? 0)
+      setNotificationWarning(Boolean(notificationRows.error || unreadNotifications.error))
+      if (!notificationRows.error) setStaffNotifications((notificationRows.data ?? []) as typeof staffNotifications)
+      if (!unreadNotifications.error) setUnreadNotificationCount(unreadNotifications.count ?? 0)
       // Keep dashboard order counts and inventory accurate by releasing stock
       // held by expired unpaid orders whenever authorized staff opens the dashboard.
       // Expiry is best-effort: an unavailable housekeeping RPC must not hide the dashboard.
@@ -93,18 +93,19 @@ export default function AdminDashboardPage() {
 
       const [
         allOrders, pendingOrders, allProducts, activeProducts,
-        reviewRows, recentOrders, productRows,
+        reviewRows, pendingReviewRows, recentOrders, productRows,
       ] = await Promise.all([
         supabase.from("orders").select("id", { count: "exact", head: true }).neq("order_status", "cancelled"),
         supabase.from("orders").select("id", { count: "exact", head: true }).eq("order_status", "pending_payment").eq("payment_status", "pending"),
         supabase.from("products").select("id", { count: "exact", head: true }),
         supabase.from("products").select("id", { count: "exact", head: true }).eq("is_active", true),
         supabase.from("product_reviews").select("id", { count: "exact", head: true }),
+        supabase.from("product_reviews").select("id", { count: "exact", head: true }).eq("status", "pending"),
         supabase.from("orders").select("id,customer_name,total_paise,order_status,payment_status,payment_provider,created_at").neq("order_status", "cancelled").order("created_at", { ascending: false }).limit(7),
         supabase.from("products").select("id,name,stock,price,is_active", { count: "exact" }).eq("is_active", true).lte("stock", 5).order("stock", { ascending: true }).limit(100),
       ])
 
-      const failed = [allOrders, pendingOrders, allProducts, activeProducts, reviewRows, recentOrders, productRows].find((result) => result.error)
+      const failed = [allOrders, pendingOrders, allProducts, activeProducts, reviewRows, pendingReviewRows, recentOrders, productRows].find((result) => result.error)
       if (failed?.error) throw failed.error
 
       const recent = (recentOrders.data ?? []) as OrderRow[]
@@ -173,12 +174,12 @@ export default function AdminDashboardPage() {
         if (currentRole === "admin") {
           const [couponCount, staffRows] = await Promise.all([
             supabase.from("coupons").select("id", { count: "exact", head: true }),
-            supabase.from("staff_roles").select("user_id,role"),
+            supabase.from("staff_roles").select("user_id", { count: "exact", head: true }).eq("role", "employee"),
           ])
           if (couponCount.error) throw couponCount.error
           if (staffRows.error) throw staffRows.error
           coupons = couponCount.count ?? 0
-          employees = (staffRows.data ?? []).filter((staff) => staff.role === "employee").length
+          employees = staffRows.count ?? 0
         }
         const now = new Date()
         const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
@@ -239,6 +240,7 @@ export default function AdminDashboardPage() {
         lowStockCount: productRows.count ?? 0,
         customers: customerIds.size,
         reviews: reviewRows.count ?? 0,
+        pendingReviews: pendingReviewRows.count ?? 0,
         coupons,
         employees,
         revenue: paidRevenue,
@@ -321,6 +323,7 @@ export default function AdminDashboardPage() {
           supabase.from("customer_notifications").select("id", { count: "exact", head: true }).eq("customer_id", user.id).is("read_at", null),
         ])
         if (!active) return
+        setNotificationWarning(Boolean(latest.error || unread.error))
         if (!latest.error) setStaffNotifications((latest.data ?? []) as typeof staffNotifications)
         if (!unread.error) setUnreadNotificationCount(unread.count ?? 0)
       }
@@ -421,7 +424,7 @@ export default function AdminDashboardPage() {
         <header className="sticky top-0 z-20 border-b border-white/[0.07] bg-[#090a0b]/90 backdrop-blur-xl">
           <div className="mx-auto flex min-h-[76px] max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-7 lg:px-10">
             <div className="flex items-center gap-3"><div className="grid size-10 place-items-center rounded-xl border border-white/10 bg-white/[0.03] xl:hidden"><span className="font-serif text-lg text-[#d9b65d]">T</span></div><div><p className="text-xs text-white/35">Timora / Workspace</p><h1 className="mt-0.5 text-lg font-semibold tracking-tight sm:text-xl">{role === "admin" ? "Business overview" : "Team workspace"}</h1></div></div>
-            <div className="flex items-center gap-2 sm:gap-3"><Link href="/notifications" className="relative inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#d9b65d]/25 px-3 text-xs text-[#e4cc8d] hover:bg-[#d9b65d]/10"><Bell className="size-4"/><span className="hidden sm:inline">Notifications</span>{unreadNotificationCount > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-[#d9b65d] px-1.5 py-0.5 text-[10px] font-bold text-black">{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</span>}</Link><span className="hidden rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-1.5 text-[11px] text-emerald-200 sm:inline-flex"><span className="mr-2 mt-1 size-1.5 rounded-full bg-emerald-300" />Workspace active</span><button onClick={() => role && void loadDashboard(role, role === "admin" || canViewSalesAnalytics)} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 px-3 text-xs text-white/65 transition hover:border-[#d9b65d]/40 hover:text-white disabled:opacity-50"><RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /><span className="hidden sm:inline">Refresh</span></button><button onClick={signOut} aria-label="Sign out" className="grid size-10 place-items-center rounded-xl border border-white/10 text-white/60 hover:text-white xl:hidden"><LogOut className="size-4" /></button><div className="hidden size-10 place-items-center rounded-full border border-[#d9b65d]/30 bg-[#d9b65d]/10 text-sm font-semibold text-[#e8d39b] sm:grid">{role === "admin" ? "A" : "E"}</div></div>
+            <div className="flex items-center gap-2 sm:gap-3"><Link href="/notifications" aria-label="Notifications" className="relative inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#d9b65d]/25 px-3 text-xs text-[#e4cc8d] hover:bg-[#d9b65d]/10"><Bell className="size-4"/><span className="hidden sm:inline">Notifications</span>{unreadNotificationCount > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-[#d9b65d] px-1.5 py-0.5 text-[10px] font-bold text-black">{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</span>}</Link><span className="hidden rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-1.5 text-[11px] text-emerald-200 sm:inline-flex"><span className="mr-2 mt-1 size-1.5 rounded-full bg-emerald-300" />Workspace active</span><button onClick={() => role && void loadDashboard(role, role === "admin" || canViewSalesAnalytics)} disabled={loading} aria-label="Refresh dashboard" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 px-3 text-xs text-white/65 transition hover:border-[#d9b65d]/40 hover:text-white disabled:opacity-50"><RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /><span className="hidden sm:inline">Refresh</span></button><button onClick={signOut} aria-label="Sign out" className="grid size-10 place-items-center rounded-xl border border-white/10 text-white/60 hover:text-white xl:hidden"><LogOut className="size-4" /></button><div className="hidden size-10 place-items-center rounded-full border border-[#d9b65d]/30 bg-[#d9b65d]/10 text-sm font-semibold text-[#e8d39b] sm:grid">{role === "admin" ? "A" : "E"}</div></div>
           </div>
         </header>
 
@@ -434,12 +437,12 @@ export default function AdminDashboardPage() {
           {error && <div role="alert" className="mt-5 flex items-start gap-3 rounded-xl border border-red-300/20 bg-red-300/[0.07] p-4 text-sm text-red-200"><AlertTriangle className="mt-0.5 size-4 shrink-0" /><span>{error}</span></div>}
 
           <section className="mt-5 rounded-2xl border border-[#d9b65d]/15 bg-[#101112] p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 text-sm font-semibold"><Bell className="size-4 text-[#d9b65d]"/>Recent notifications</h2><p className="mt-1 text-xs text-white/40">{unreadNotificationCount} unread update(s)</p></div><Link href="/notifications" className="text-xs font-medium text-[#e4cc8d] hover:text-white">View all</Link></div>
-            {staffNotifications.length ? <div className="mt-3 space-y-2">{staffNotifications.slice(0,4).map((item)=><Link key={item.id} href={item.href?.startsWith("/") && !item.href.startsWith("//") ? item.href : "/notifications"} className={`block rounded-xl border p-3 ${item.read_at ? "border-white/[0.07] bg-black/10" : "border-[#d9b65d]/20 bg-[#d9b65d]/[0.045]"}`}><div className="flex items-start justify-between gap-3"><p className="text-xs font-semibold">{item.title}</p>{!item.read_at && <span className="mt-1 size-2 shrink-0 rounded-full bg-[#d9b65d]"/>}</div><p className="mt-1 text-xs text-white/45">{item.message}</p></Link>)}</div> : <p className="mt-3 rounded-xl border border-dashed border-white/10 p-4 text-center text-xs text-white/40">No notifications yet. New task assignments and updates will appear here.</p>}
+            <div className="flex items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 text-sm font-semibold"><Bell className="size-4 text-[#d9b65d]"/>Recent notifications</h2><p className="mt-1 text-xs text-white/40">{notificationWarning ? "Updates temporarily unavailable" : `${unreadNotificationCount} unread update(s)`}</p></div><Link href="/notifications" className="text-xs font-medium text-[#e4cc8d] hover:text-white">View all</Link></div>
+            {staffNotifications.length ? <div className="mt-3 space-y-2">{staffNotifications.slice(0,4).map((item)=><Link key={item.id} href={item.href?.startsWith("/") && !item.href.startsWith("//") ? item.href : "/notifications"} className={`block rounded-xl border p-3 ${item.read_at ? "border-white/[0.07] bg-black/10" : "border-[#d9b65d]/20 bg-[#d9b65d]/[0.045]"}`}><div className="flex items-start justify-between gap-3"><p className="text-xs font-semibold">{item.title}</p>{!item.read_at && <span className="mt-1 size-2 shrink-0 rounded-full bg-[#d9b65d]"/>}</div><p className="mt-1 text-xs text-white/45">{item.message}</p></Link>)}</div> : <p className="mt-3 rounded-xl border border-dashed border-white/10 p-4 text-center text-xs text-white/40">{notificationWarning ? "Could not load notifications. Use Refresh to try again." : "No notifications yet. New task assignments and updates will appear here."}</p>}
           </section>
 
           {role === "employee" && <section className="mt-5 rounded-2xl border border-[#d9b65d]/20 bg-[#101112] p-5 sm:p-6">
-<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d9b65d]">Your assignments</p><h2 className="mt-2 text-xl font-semibold">My work queue</h2><p className="mt-1 text-xs text-white/40">Tasks assigned to your account.</p></div><Link href="/admin/tasks" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#d9b65d]/25 px-4 text-xs text-[#e4cc8d]">Open task board <ArrowRight className="size-3.5"/></Link></div>
+<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d9b65d]">Your assignments</p><h2 className="mt-2 text-xl font-semibold">My work queue</h2><p className="mt-1 text-xs text-white/40">Preview of up to 50 current assignments. Open the task board for all work.</p></div><Link href="/admin/tasks" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#d9b65d]/25 px-4 text-xs text-[#e4cc8d]">Open task board <ArrowRight className="size-3.5"/></Link></div>
 <div className="mt-4 grid gap-3 grid-cols-2 sm:grid-cols-4">{[{label:"To do",count:myTasks.filter((task)=>task.status==="todo").length},{label:"In progress",count:myTasks.filter((task)=>task.status==="in_progress").length},{label:"Awaiting approval",count:myTasks.filter((task)=>task.status==="submitted").length},{label:"Approved",count:myTasks.filter((task)=>task.status==="done").length}].map((item)=><div key={item.label} className="rounded-xl border border-white/[0.07] bg-black/20 p-3"><p className="text-xs text-white/45">{item.label}</p><p className="mt-1 text-2xl font-semibold">{item.count}</p></div>)}</div>
 {myTasks.length ? <div className="mt-4 space-y-2">{myTasks.slice(0,4).map((task)=><Link href="/admin/tasks" key={task.id} className="flex flex-col gap-2 rounded-xl border border-white/[0.07] p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="truncate text-sm font-medium">{task.title}</p><p className="mt-1 line-clamp-2 text-xs text-white/40">{task.description || "No extra instructions"}{task.due_date ? " · Due "+new Date(task.due_date+"T12:00:00").toLocaleDateString("en-IN") : ""}{task.review_note ? " · Admin feedback: "+task.review_note : ""}</p></div><span className="rounded-full bg-white/5 px-2.5 py-1 text-[10px] text-white/65">{task.status==="done"?"Approved":task.status==="submitted"?"Awaiting approval":task.status==="needs_changes"?"Changes requested":task.status==="in_progress"?"In progress":"To do"} · {task.priority}</span></Link>)}</div> : <p className="mt-4 rounded-xl border border-dashed border-white/10 p-6 text-center text-sm text-white/45">No tasks assigned yet. New work will appear here.</p>}
 </section>}
@@ -462,7 +465,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="space-y-6">
-              <section className="rounded-2xl border border-white/[0.08] bg-[#101112] p-5 sm:p-6"><div className="flex items-center justify-between"><div><h2 className="font-semibold">Needs attention</h2><p className="mt-1 text-xs text-white/35">Items worth checking today</p></div><Activity className="size-5 text-[#d9b65d]" /></div><div className="mt-5 space-y-3"><Link href="/admin/orders" className="flex items-center gap-3 rounded-xl border border-white/[0.06] p-3.5 transition hover:border-amber-300/20 hover:bg-white/[0.02]"><div className="grid size-10 place-items-center rounded-xl bg-amber-300/10 text-amber-200"><Clock3 className="size-4" /></div><div className="min-w-0 flex-1"><p className="text-sm font-medium">Orders awaiting payment</p><p className="mt-1 text-[11px] text-white/35">Review pending orders and COD requests</p></div><span className="text-lg font-semibold">{metrics.pending}</span></Link><Link href="/admin/products" className="flex items-center gap-3 rounded-xl border border-white/[0.06] p-3.5 transition hover:border-red-300/20 hover:bg-white/[0.02]"><div className="grid size-10 place-items-center rounded-xl bg-red-300/10 text-red-200"><AlertTriangle className="size-4" /></div><div className="min-w-0 flex-1"><p className="text-sm font-medium">Low stock products</p><p className="mt-1 text-[11px] text-white/35">Active products with 5 units or fewer</p></div><span className="text-lg font-semibold">{lowStock.length}</span></Link><Link href="/admin/reviews" className="flex items-center gap-3 rounded-xl border border-white/[0.06] p-3.5 transition hover:border-violet-300/20 hover:bg-white/[0.02]"><div className="grid size-10 place-items-center rounded-xl bg-violet-300/10 text-violet-200"><Star className="size-4" /></div><div className="min-w-0 flex-1"><p className="text-sm font-medium">Review moderation</p><p className="mt-1 text-[11px] text-white/35">Check submitted customer feedback</p></div><span className="text-lg font-semibold">{metrics.reviews}</span></Link></div></section>
+              <section className="rounded-2xl border border-white/[0.08] bg-[#101112] p-5 sm:p-6"><div className="flex items-center justify-between"><div><h2 className="font-semibold">Needs attention</h2><p className="mt-1 text-xs text-white/35">Items worth checking today</p></div><Activity className="size-5 text-[#d9b65d]" /></div><div className="mt-5 space-y-3"><Link href="/admin/orders" className="flex items-center gap-3 rounded-xl border border-white/[0.06] p-3.5 transition hover:border-amber-300/20 hover:bg-white/[0.02]"><div className="grid size-10 place-items-center rounded-xl bg-amber-300/10 text-amber-200"><Clock3 className="size-4" /></div><div className="min-w-0 flex-1"><p className="text-sm font-medium">Orders awaiting payment</p><p className="mt-1 text-[11px] text-white/35">Review pending orders and COD requests</p></div><span className="text-lg font-semibold">{metrics.pending}</span></Link><Link href="/admin/products" className="flex items-center gap-3 rounded-xl border border-white/[0.06] p-3.5 transition hover:border-red-300/20 hover:bg-white/[0.02]"><div className="grid size-10 place-items-center rounded-xl bg-red-300/10 text-red-200"><AlertTriangle className="size-4" /></div><div className="min-w-0 flex-1"><p className="text-sm font-medium">Low stock products</p><p className="mt-1 text-[11px] text-white/35">Active products with 5 units or fewer</p></div><span className="text-lg font-semibold">{metrics.lowStockCount}</span></Link><Link href="/admin/reviews" className="flex items-center gap-3 rounded-xl border border-white/[0.06] p-3.5 transition hover:border-violet-300/20 hover:bg-white/[0.02]"><div className="grid size-10 place-items-center rounded-xl bg-violet-300/10 text-violet-200"><Star className="size-4" /></div><div className="min-w-0 flex-1"><p className="text-sm font-medium">Review moderation</p><p className="mt-1 text-[11px] text-white/35">Awaiting a moderation decision</p></div><span className="text-lg font-semibold">{metrics.pendingReviews}</span></Link></div></section>
 
               {role === "admin" && <section className="rounded-2xl border border-white/[0.08] bg-[#101112] p-5 sm:p-6"><div className="flex items-center justify-between"><div><h2 className="font-semibold">Inventory watch</h2><p className="mt-1 text-xs text-white/35">Lowest-stock active listings</p></div><Boxes className="size-5 text-[#d9b65d]" /></div>{lowStock.length ? <div className="mt-4 space-y-3">{lowStock.slice(0, 4).map((product) => <div key={product.id} className="flex items-center gap-3"><div className="grid size-9 place-items-center rounded-lg bg-white/[0.04]"><Package className="size-4 text-white/45" /></div><div className="min-w-0 flex-1"><p className="truncate text-xs font-medium">{product.name}</p><p className="mt-1 text-[10px] text-white/30">{money(Math.round(product.price * 100))} each</p></div><span className={`rounded-lg px-2 py-1 text-[10px] font-semibold ${product.stock === 0 ? "bg-red-300/10 text-red-200" : "bg-amber-300/10 text-amber-200"}`}>{product.stock} left</span></div>)}</div> : <div className="py-6 text-center"><CheckCircle2 className="mx-auto size-6 text-emerald-300/70" /><p className="mt-2 text-xs text-white/45">No active products need a low-stock alert.</p></div>}{metrics.lowStockCount > 4 && <p className="mt-3 text-[11px] text-white/35">Showing 4 of {metrics.lowStockCount} low-stock active listings.</p>}<div className="mt-5 grid gap-2 sm:grid-cols-2"><Link href="/admin/products" className="flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/10 text-xs text-white/65 hover:border-[#d9b65d]/35 hover:text-white">View inventory <ArrowRight className="size-3.5" /></Link><Link href="/admin/image-url-converter" target="_blank" rel="noopener noreferrer" className="flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#d9b65d]/25 px-2 text-center text-xs text-[#e4cc8d] hover:bg-[#d9b65d]/[0.06]"><ExternalLink className="size-3.5" /> Image URL Converter</Link></div></section>}
             </div>
