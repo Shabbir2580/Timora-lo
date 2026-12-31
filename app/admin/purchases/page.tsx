@@ -259,7 +259,7 @@ export default function SupplierReceiptsPage() {
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <button type="button" onClick={exportReceipts} disabled={loading || Boolean(error) || !visibleReceipts.length} className="min-h-10 rounded-full border border-[#c9a96e]/40 px-4 text-xs text-[#e3ca96] disabled:opacity-40">Export receipts CSV</button>
             <button type="button" onClick={()=>{setReceiptSearch("");setSupplierFilter("");setFromDate("");setToDate("")}} className="min-h-10 text-xs text-white/60 hover:text-white">Clear filters</button>
-            <Link href="/admin/inventory-adjustments" className="text-xs text-[#e3ca96] hover:underline">Supplier returns &amp; write-offs</Link>
+            <Link href="/admin/inventory-adjustments" className="text-xs text-[#e3ca96] hover:underline">Supplier returns &amp; write-offs</Link><Link href="/admin/suppliers" className="text-xs text-[#e3ca96] hover:underline">Supplier contacts</Link>
           </div>
           <p className="mt-2 text-xs text-white/40">Totals and filters apply to the latest 100 loaded receipts, not all-time procurement. Remaining units reflect current batch quantities.</p>
         </div>

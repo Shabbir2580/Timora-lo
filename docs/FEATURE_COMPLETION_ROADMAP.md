@@ -121,3 +121,13 @@ This roadmap tracks source changes separately from live verification. No item is
 - Added permission-aware finance summary CSV and applied shared spreadsheet formula protection to expense/refund exports.
 - Added explicit administrator access gates to purchase receipts and product costs. No database or payment changes are required for this source update.
 - Pending: new GitHub build, browser smoke tests and role-based live verification.
+
+## Incremental feature expansion — 31 December 2026
+- Bulk CSV import creates hidden zero-stock products; validates file, prices, URLs and duplicates. No updates to existing products.
+- Reorder planner uses manual stock threshold and target; no demand forecasting or automated purchase orders.
+- Supplier contact directory and seller application/review UI require the new 20261231090000 migration. Apply and test in staging first. Approval does not grant seller permissions. No payout or marketplace listing system yet.
+- Shipment tracking provides copyable tracking reference and support link; no live courier integration.
+- Order invoice explicitly identifies missing GST line data. No fabricated tax rates or claim of GST tax invoice compliance. Immutable invoice snapshots and actual HSN/tax records remain needed.
+- Hindi/English preference covers navigation and selected shopping-bag labels, not full website translation.
+- Saved-cart recovery prompt is local to the browser; no contact collection, outbound email/SMS, or cross-device recovery. Consent and delivery infrastructure remain needed for messaging.
+- All changes require new CI and live functional verification. Migration has not been applied to production.

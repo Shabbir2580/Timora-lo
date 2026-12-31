@@ -24,6 +24,7 @@ const columns = [
     title: "Information",
     links: [
       { label: "Contact us", href: "/contact" },
+      { label: "Sell on Timora", href: "/sell" },
       { label: "Shipping information", href: "/shippings" },
       { label: "Returns information", href: "/returns" },
       { label: "Privacy policy", href: "/privacy" },
