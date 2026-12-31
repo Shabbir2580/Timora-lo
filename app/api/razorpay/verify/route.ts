@@ -25,6 +25,7 @@ export async function POST(request: Request) {
 
     let body: Record<string, unknown>
     try { body = await request.json() } catch { return NextResponse.json({ error: "Invalid payment verification request." }, { status: 400 }) }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid payment verification request." }, { status: 400 })
     const orderId = typeof body.orderId === "string" ? body.orderId : ""
     const razorpayOrderId = typeof body.razorpay_order_id === "string" ? body.razorpay_order_id : ""
     const paymentId = typeof body.razorpay_payment_id === "string" ? body.razorpay_payment_id : ""

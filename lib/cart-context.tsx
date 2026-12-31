@@ -41,8 +41,8 @@ function isLiveProductId(id: string): boolean {
 function maxQuantity(product: Product): number {
   if (product.stock === "out_of_stock") return 0
 
-  if (typeof product.stockCount === "number") {
-    return Math.max(0, Math.floor(product.stockCount))
+  if (typeof product.stockCount === "number" && Number.isFinite(product.stockCount)) {
+    return Math.min(DEFAULT_MAX_QUANTITY, Math.max(0, Math.floor(product.stockCount)))
   }
 
   return DEFAULT_MAX_QUANTITY

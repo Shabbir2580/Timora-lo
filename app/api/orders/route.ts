@@ -44,6 +44,7 @@ export async function POST(request: Request) {
 
     let body: Record<string, unknown>
     try { body = await request.json() } catch { return errorResponse("Invalid order request.") }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return errorResponse("Invalid order request.")
 
     if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 50) {
       return errorResponse("Your cart must contain between 1 and 50 items.")

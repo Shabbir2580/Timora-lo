@@ -1,15 +1,13 @@
 
 import { NextResponse, type NextRequest } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { getSafeNextPath } from "@/lib/safe-next-path"
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code")
   const requestedNext = request.nextUrl.searchParams.get("next") || "/"
   const referralCode = (request.nextUrl.searchParams.get("ref") || "").trim().toUpperCase()
-  const next = requestedNext.startsWith("/") &&
-    !requestedNext.startsWith("//")
-    ? requestedNext
-    : "/"
+  const next = getSafeNextPath(requestedNext)
 
   if (!code) {
     return NextResponse.redirect(

@@ -72,18 +72,21 @@ export async function GET(request: NextRequest) {
       }
 
       const contentType = response.headers.get("content-type") ?? ""
-      if (!contentType.toLowerCase().startsWith("image/")) {
+      // Do not serve active SVG documents from the storefront's origin.
+      const mime = contentType.split(";", 1)[0].trim().toLowerCase()
+      if (!["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/bmp", "image/x-icon", "image/vnd.microsoft.icon"].includes(mime)) {
         await response.body?.cancel()
         continue
       }
 
       const image = await readImageBody(response)
-      if (!image) continue
+      if (!image || image.byteLength === 0) continue
 
       const headers = new Headers()
-      headers.set("Content-Type", contentType)
+      headers.set("Content-Type", mime)
       headers.set("Content-Length", String(image.byteLength))
       headers.set("X-Content-Type-Options", "nosniff")
+      headers.set("Content-Security-Policy", "default-src 'none'; sandbox; frame-ancestors 'none'")
       headers.set("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800")
 
       return new NextResponse(image, { status: 200, headers })
@@ -93,7 +96,7 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.json(
-    { error: "Google Drive did not return a public image under 12 MB. Confirm the file is shared with anyone who has the link and use a smaller image." },
+    { error: "Google Drive did not return a supported public raster image under 12 MB. Confirm the file is shared with anyone who has the link and use a PNG, JPEG, GIF, WebP or AVIF image." },
     { status: 502 },
   )
 }

@@ -31,6 +31,7 @@ export async function POST(request: Request) {
 
     let body: Record<string, unknown>
     try { body = await request.json() } catch { return NextResponse.json({ error: "Invalid refund request." }, { status: 400 }) }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid refund request." }, { status: 400 })
     const returnRequestId = typeof body.returnRequestId === "string" ? body.returnRequestId : ""
     const amountPaise = body.amountPaise
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(returnRequestId)

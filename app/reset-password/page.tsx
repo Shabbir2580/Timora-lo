@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { getSafeNextPath } from "@/lib/safe-next-path"
 
 export default function ResetPasswordPage() {
   const router=useRouter()
@@ -21,9 +22,7 @@ export default function ResetPasswordPage() {
       const {error}=await supabase.auth.updateUser({password})
       if(error) throw error
       const requestedNext = new URLSearchParams(window.location.search).get("next")
-      const safeNext = requestedNext && requestedNext.startsWith("/") && !requestedNext.startsWith("//")
-        ? requestedNext
-        : "/"
+      const safeNext = getSafeNextPath(requestedNext)
       router.replace(`/login?password_reset=success&next=${encodeURIComponent(safeNext)}`)
     }
     catch(e){console.error("Password update failed:",e);setError("The reset link may have expired. Request a new password-reset email and try again.")}

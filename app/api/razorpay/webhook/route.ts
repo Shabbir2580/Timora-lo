@@ -46,6 +46,7 @@ export async function POST(request: Request) {
 
     let body: RazorpayWebhookBody
     try { body = JSON.parse(rawBody) as RazorpayWebhookBody } catch { return NextResponse.json({ error: "Invalid webhook payload." }, { status: 400 }) }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid webhook payload." }, { status: 400 })
 
     const admin = createSupabaseAdminClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },

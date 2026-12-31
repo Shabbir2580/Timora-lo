@@ -14,6 +14,7 @@ export async function POST(request: Request) {
 
     let body: Record<string, unknown>
     try { body = await request.json() } catch { return NextResponse.json({ error: "Invalid coupon request." }, { status: 400 }) }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid coupon request." }, { status: 400 })
 
     const couponCode = typeof body.couponCode === "string" ? body.couponCode.trim().toUpperCase().slice(0, 40) : ""
     if (!/^[A-Z0-9_-]{3,40}$/.test(couponCode)) return NextResponse.json({ error: "Enter a valid coupon code first." }, { status: 400 })

@@ -14,17 +14,14 @@ import {
   LockKeyhole,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { getSafeNextPath } from "@/lib/safe-next-path"
 
 type AuthScreenProps = {
   mode: "login" | "register"
 }
 
-const TIMORA_SITE_URL = "https://timora-by-sk.vercel.app"
-
-function getSafeNextPath(value: string | null) {
-  return value && value.startsWith("/") && !value.startsWith("//")
-    ? value
-    : "/"
+function getSiteUrl() {
+  return (process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/+$/, "")
 }
 
 export function AuthScreen({ mode }: AuthScreenProps) {
@@ -72,7 +69,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
         return
       }
 
-      if (password.length < 8) {
+      if (!isLogin && password.length < 8) {
         setError("Your password must contain at least 8 characters.")
         return
       }
@@ -89,7 +86,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
 
       const supabase = createClient()
       const emailRedirectTo =
-        `${TIMORA_SITE_URL}/auth/callback?next=${encodeURIComponent(nextPath)}${!isLogin && referralCode ? `&ref=${encodeURIComponent(referralCode)}` : ""}`
+        `${getSiteUrl()}/auth/callback?next=${encodeURIComponent(nextPath)}${!isLogin && referralCode ? `&ref=${encodeURIComponent(referralCode)}` : ""}`
 
       if (isLogin) {
         const { error: authError } =
@@ -159,7 +156,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
         : ""
       const referralCode = rawReferralCode.trim().toUpperCase().replace(/[^A-F0-9]/g, "").slice(0, 10)
       const redirectTo =
-        `${TIMORA_SITE_URL}/auth/callback?next=${encodeURIComponent(nextPath)}${referralCode ? `&ref=${encodeURIComponent(referralCode)}` : ""}`
+        `${getSiteUrl()}/auth/callback?next=${encodeURIComponent(nextPath)}${referralCode ? `&ref=${encodeURIComponent(referralCode)}` : ""}`
       const { error: authError } =
         await supabase.auth.signInWithOAuth({
           provider: "google",

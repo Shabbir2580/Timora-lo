@@ -11,6 +11,7 @@ export async function POST(request: Request) {
     if (authError || !user) return NextResponse.json({ error: "Please sign in again." }, { status: 401 })
     let body: Record<string, unknown>
     try { body = await request.json() } catch { return NextResponse.json({ error: "Invalid cancellation request." }, { status: 400 }) }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid cancellation request." }, { status: 400 })
     const orderId = typeof body.orderId === "string" ? body.orderId : ""
     if (!/^[0-9a-f-]{36}$/i.test(orderId)) return NextResponse.json({ error: "Invalid order reference." }, { status: 400 })
     const { data: order, error: orderError } = await supabase

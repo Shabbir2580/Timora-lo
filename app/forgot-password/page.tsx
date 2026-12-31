@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
+import { getSafeNextPath } from "@/lib/safe-next-path"
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,9 +33,7 @@ export default function ForgotPasswordPage() {
       const supabase = createClient()
       // Keep staff/customer return destinations through the full recovery flow.
       const requestedNext = new URLSearchParams(window.location.search).get("next")
-      const safeNext = requestedNext && requestedNext.startsWith("/") && !requestedNext.startsWith("//")
-        ? requestedNext
-        : "/"
+      const safeNext = getSafeNextPath(requestedNext)
       const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin
       const resetPath = new URL("/reset-password", siteUrl)
       resetPath.searchParams.set("next", safeNext)
