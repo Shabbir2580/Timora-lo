@@ -12,7 +12,8 @@
     "check:csv": "node --experimental-strip-types scripts/check-csv.mjs",
     "check:product-import": "node --experimental-strip-types scripts/check-product-import.mjs",
     "check:task-priority": "node --experimental-strip-types scripts/check-task-priority.mjs",
-    "check:support-workflow": "node --experimental-strip-types scripts/check-support-workflow.mjs"
+    "check:support-workflow": "node --experimental-strip-types scripts/check-support-workflow.mjs",
+    "check:order-workflow": "node --experimental-strip-types scripts/check-order-workflow.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

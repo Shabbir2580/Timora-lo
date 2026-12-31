@@ -47,6 +47,8 @@ jobs:
         run: pnpm check:task-priority
       - name: Support workflow and notification regression checks
         run: pnpm check:support-workflow
+      - name: Repeat purchase and order workflow regression checks
+        run: pnpm check:order-workflow
       # Validate the refund-aware admin dashboard and finance reports as part of every main push.
       - name: TypeScript validation
         run: pnpm exec tsc --noEmit
