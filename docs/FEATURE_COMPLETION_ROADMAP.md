@@ -113,3 +113,11 @@ This roadmap tracks source changes separately from live verification. No item is
 - [ ] Connect remaining campaign placements (homepage hero, category and deals), add campaign editing/archiving UX, and implement actual Meta/Instagram publishing only after credentials and API permissions are configured.
 - [ ] Implement the remaining roadmap modules incrementally: expense/profit reporting UI, customer loyalty/referrals, back-in-stock and consent-based abandoned-cart messaging, support queue, inventory history, notifications, report exports, A/B tests and external advertiser billing.
 - [ ] Do not deploy or apply live database changes without explicit owner approval.
+
+## Procurement and finance usability — 31 December 2026
+
+- Added supplier, invoice, product/SKU and receipt-date filters with receipt totals and CSV export, explicitly scoped to the most recent 100 loaded receipts.
+- Added purchase-cost search by supplier/SKU, missing-cost and below-cost filters, per-unit price less acquisition cost, and filtered CSV export.
+- Added permission-aware finance summary CSV and applied shared spreadsheet formula protection to expense/refund exports.
+- Added explicit administrator access gates to purchase receipts and product costs. No database or payment changes are required for this source update.
+- Pending: new GitHub build, browser smoke tests and role-based live verification.

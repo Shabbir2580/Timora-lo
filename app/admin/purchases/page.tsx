@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, Boxes, ClipboardList, Plus, RefreshCw, Save, Truck } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { downloadCsv } from "@/lib/download-csv"
 
 type Product = { id: string; name: string; category: string; stock: number; is_active: boolean }
 type Receipt = { id: string; supplier_name: string; invoice_number: string | null; received_on: string; freight_paise: number; other_costs_paise: number; goods_subtotal_paise: number; landed_total_paise: number; received_at: string }
@@ -18,6 +19,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 export default function SupplierReceiptsPage() {
   const router = useRouter()
   const [checking, setChecking] = useState(true)
+  const [authorized, setAuthorized] = useState(false)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [products, setProducts] = useState<Product[]>([])
@@ -32,6 +34,10 @@ export default function SupplierReceiptsPage() {
   const [notes, setNotes] = useState("")
   const [lines, setLines] = useState<DraftLine[]>([{ key: 1, productId: "", quantity: "1", unitCost: "", supplierSku: "" }])
   const [expanded, setExpanded] = useState<string | null>(null)
+  const [receiptSearch, setReceiptSearch] = useState("")
+  const [supplierFilter, setSupplierFilter] = useState("")
+  const [fromDate, setFromDate] = useState("")
+  const [toDate, setToDate] = useState("")
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [nextKey, setNextKey] = useState(2)
@@ -85,6 +91,7 @@ export default function SupplierReceiptsPage() {
         const { data: staff, error: staffError } = await supabase.from("staff_roles").select("role").eq("user_id", user.id).maybeSingle()
         if (staffError) throw staffError
         if (staff?.role !== "admin") { router.replace("/admin"); return }
+        if (active) setAuthorized(true)
         if (active) { setTodayDate(today()); setReceivedOn(current => current || today()); await load() }
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : "Could not verify administrator access.")
@@ -105,6 +112,30 @@ export default function SupplierReceiptsPage() {
   const landedTotal = goodsSubtotal + (Number.isSafeInteger(overheadPaise) && overheadPaise > 0 ? overheadPaise : 0)
   const selectedIds = new Set(lines.map(line => line.productId).filter(Boolean))
 
+  const suppliers = [...new Set(receipts.map(receipt => receipt.supplier_name))].sort((a, b) => a.localeCompare(b))
+  const visibleReceipts = receipts.filter(receipt => {
+    const term = receiptSearch.trim().toLowerCase()
+    return (!supplierFilter || receipt.supplier_name === supplierFilter)
+      && (!fromDate || receipt.received_on >= fromDate)
+      && (!toDate || receipt.received_on <= toDate)
+      && (!term || [receipt.supplier_name, receipt.invoice_number, receipt.id].join(" ").toLowerCase().includes(term)
+        || items.some(item => item.receipt_id === receipt.id && [item.product_name, item.supplier_sku].join(" ").toLowerCase().includes(term)))
+  })
+  const visibleIds = new Set(visibleReceipts.map(receipt => receipt.id))
+  const visibleItems = items.filter(item => visibleIds.has(item.receipt_id))
+  const receivedUnits = visibleItems.reduce((sum, item) => sum + Number(item.quantity_received), 0)
+  const remainingUnits = visibleItems.reduce((sum, item) => sum + Number(item.quantity_remaining), 0)
+  const visibleLandedTotal = visibleReceipts.reduce((sum, receipt) => sum + Number(receipt.landed_total_paise), 0)
+
+  function exportReceipts() {
+    if (!authorized || loading || error || !visibleReceipts.length) return
+    downloadCsv("timora-supplier-receipts.csv", [
+      ["Receipt ID", "Supplier", "Invoice", "Received date", "Goods INR", "Freight INR", "Other costs INR", "Landed total INR"],
+      ...visibleReceipts.map(receipt => [receipt.id, receipt.supplier_name, receipt.invoice_number ?? "", receipt.received_on,
+        Number(receipt.goods_subtotal_paise) / 100, Number(receipt.freight_paise) / 100, Number(receipt.other_costs_paise) / 100, Number(receipt.landed_total_paise) / 100]),
+    ])
+  }
+
   function updateLine(key: number, patch: Partial<DraftLine>) {
     setLines(current => current.map(line => line.key === key ? { ...line, ...patch } : line))
   }
@@ -115,6 +146,7 @@ export default function SupplierReceiptsPage() {
 
   async function receive(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!authorized || saving) return
     setError("")
     setNotice("")
     if (supplier.trim().length < 2) { setError("Enter the supplier name."); return }
@@ -172,6 +204,7 @@ export default function SupplierReceiptsPage() {
   }
 
   if (checking) return <main className="min-h-screen bg-[#090a0b] p-8 text-center text-sm text-white/50">Checking administrator access…</main>
+  if (!authorized) return <main className="min-h-screen bg-[#090a0b] p-8 text-center text-white"><p role="alert">{error || "Administrator access required."}</p><Link href="/admin" className="mt-4 inline-block text-sm text-[#e3ca96]">Return to dashboard</Link></main>
 
   return <main className="min-h-screen bg-[#090a0b] px-4 py-8 text-[#f6f5f0] sm:px-6">
     <div className="mx-auto max-w-7xl">
@@ -185,7 +218,7 @@ export default function SupplierReceiptsPage() {
       <form onSubmit={receive} className="mt-6 rounded-2xl border border-[#c9a96e]/20 bg-[#15140f] p-5 sm:p-6">
         <div className="flex items-center gap-2"><Truck className="size-4 text-[#c9a96e]"/><h2 className="font-semibold">Receive a supplier delivery</h2></div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="text-xs text-white/60">Supplier name<input required minLength={2} maxLength={120} value={supplier} onChange={e=>setSupplier(e.target.value)} className={inputClass} placeholder="Supplier / wholesaler"/></label>
+          <label className="text-xs text-white/60">Supplier name<input required minLength={2} maxLength={120} value={supplier} onChange={e=>setSupplier(e.target.value)} className={inputClass} placeholder="Supplier / wholesaler" list="known-suppliers"/><datalist id="known-suppliers">{suppliers.map(name => <option key={name} value={name}/>)}</datalist></label>
           <label className="text-xs text-white/60">Invoice number (optional)<input maxLength={120} value={invoice} onChange={e=>setInvoice(e.target.value)} className={inputClass} placeholder="INV-2026-001"/></label>
           <label className="text-xs text-white/60">Received date<input required type="date" max={todayDate} value={receivedOn} onChange={e=>setReceivedOn(e.target.value)} className={inputClass}/></label>
           <label className="text-xs text-white/60">Freight / delivery (INR)<input required type="number" min="0" step="0.01" value={freight} onChange={e=>setFreight(e.target.value)} className={inputClass}/></label>
@@ -208,13 +241,30 @@ export default function SupplierReceiptsPage() {
           <div><p className="text-xs text-white/40">Total landed receipt value</p><p className="mt-1 text-lg font-semibold text-[#e3ca96]">{money(landedTotal)}</p></div>
         </div>
         <button disabled={saving || loading || !products.length} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#c9a96e] px-5 text-sm font-semibold text-[#17130c] disabled:opacity-50"><Save className="size-4"/>{saving ? "Receiving stock…" : "Confirm delivery & update inventory"}</button>
-        <p className="mt-3 text-[11px] leading-5 text-amber-100/55">This action immediately increases available stock and cannot be undone. Verify the invoice and quantities before confirming. Supplier returns and receipt reversals are not yet supported.</p>
+        <p className="mt-3 text-[11px] leading-5 text-amber-100/55">This action immediately increases available stock and cannot be undone. Verify the invoice and quantities before confirming. Use the separate supplier returns and write-offs workspace for stock adjustments; direct receipt reversal is not supported.</p>
       </form>
 
       <section className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
         <div className="flex items-center gap-2 border-b border-white/10 px-5 py-4"><ClipboardList className="size-4 text-[#c9a96e]"/><div><h2 className="font-semibold">Received stock batches</h2><p className="mt-1 text-xs text-white/40">Most recent 100 receipts · oldest available batch is consumed first at checkout</p></div></div>
+        <div className="border-b border-white/10 p-4 sm:p-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="text-xs text-white/60">Search receipts<input value={receiptSearch} onChange={e=>setReceiptSearch(e.target.value)} className={inputClass} placeholder="Invoice, product, SKU…"/></label>
+            <label className="text-xs text-white/60">Supplier<select value={supplierFilter} onChange={e=>setSupplierFilter(e.target.value)} className={inputClass}><option value="">All suppliers</option>{suppliers.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
+            <label className="text-xs text-white/60">Received from<input type="date" value={fromDate} max={toDate || undefined} onChange={e=>setFromDate(e.target.value)} className={inputClass}/></label>
+            <label className="text-xs text-white/60">Received to<input type="date" value={toDate} min={fromDate || undefined} onChange={e=>setToDate(e.target.value)} className={inputClass}/></label>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[["Matching receipts", String(visibleReceipts.length)], ["Units received", String(receivedUnits)], ["Units remaining", String(remainingUnits)], ["Landed value", money(visibleLandedTotal)]].map(([label,value])=><div key={label} className="rounded-xl border border-white/10 p-3"><p className="text-xs text-white/45">{label}</p><p className="mt-1 font-semibold">{value}</p></div>)}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={exportReceipts} disabled={loading || Boolean(error) || !visibleReceipts.length} className="min-h-10 rounded-full border border-[#c9a96e]/40 px-4 text-xs text-[#e3ca96] disabled:opacity-40">Export receipts CSV</button>
+            <button type="button" onClick={()=>{setReceiptSearch("");setSupplierFilter("");setFromDate("");setToDate("")}} className="min-h-10 text-xs text-white/60 hover:text-white">Clear filters</button>
+            <Link href="/admin/inventory-adjustments" className="text-xs text-[#e3ca96] hover:underline">Supplier returns &amp; write-offs</Link>
+          </div>
+          <p className="mt-2 text-xs text-white/40">Totals and filters apply to the latest 100 loaded receipts, not all-time procurement. Remaining units reflect current batch quantities.</p>
+        </div>
         <div className="divide-y divide-white/[0.06]">
-          {receipts.map(receipt=>{
+          {visibleReceipts.map(receipt=>{
             const receiptItems=items.filter(item=>item.receipt_id===receipt.id)
             const isOpen=expanded===receipt.id
             return <article key={receipt.id}>
@@ -228,7 +278,7 @@ export default function SupplierReceiptsPage() {
               </div>}
             </article>
           })}
-          {!receipts.length && <p className="p-10 text-center text-sm text-white/40">No supplier receipts have been recorded yet.</p>}
+          {!visibleReceipts.length && <p className="p-10 text-center text-sm text-white/40">{receipts.length ? "No receipts match these filters." : "No supplier receipts have been recorded yet."}</p>}
         </div>
       </section>
       <div className="mt-5 rounded-xl border border-amber-300/15 bg-amber-300/[0.035] p-4 text-xs leading-5 text-amber-100/75">FIFO allocations are recorded against individual receipt batches. Existing stock without receipt history is treated as opening balance and uses the current weighted-average cost. The finance report identifies any quantities that still have no cost record.</div>

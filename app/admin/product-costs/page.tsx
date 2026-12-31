@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, History, Package, RefreshCw, Save, ShieldCheck } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { downloadCsv } from "@/lib/download-csv"
 
 type Product = { id: string; name: string; slug: string; category: string; price: number; is_active: boolean }
 type Cost = { product_id: string; unit_cost_paise: number; supplier_name: string | null; supplier_sku: string | null; updated_at: string }
@@ -16,6 +17,7 @@ const inputClass = "mt-1.5 w-full rounded-xl border border-white/10 bg-[#11120f]
 export default function ProductCostsPage() {
   const router = useRouter()
   const [checking, setChecking] = useState(true)
+  const [authorized, setAuthorized] = useState(false)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [products, setProducts] = useState<Product[]>([])
@@ -27,6 +29,7 @@ export default function ProductCostsPage() {
   const [supplierSku, setSupplierSku] = useState("")
   const [reason, setReason] = useState("")
   const [search, setSearch] = useState("")
+  const [costFilter, setCostFilter] = useState("all")
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
 
@@ -63,6 +66,7 @@ export default function ProductCostsPage() {
         const { data: staff, error: staffError } = await supabase.from("staff_roles").select("role").eq("user_id", user.id).maybeSingle()
         if (staffError) throw staffError
         if (staff?.role !== "admin") { router.replace("/admin"); return }
+        if (active) setAuthorized(true)
         if (active) await load()
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : "Could not verify administrator access.")
@@ -78,9 +82,28 @@ export default function ProductCostsPage() {
   const selected = products.find(product => product.id === selectedId) ?? null
   const visibleProducts = products.filter(product => {
     const term = search.trim().toLowerCase()
-    return !term || product.name.toLowerCase().includes(term) || product.category.toLowerCase().includes(term) || product.slug.toLowerCase().includes(term)
+    const cost = costByProduct.get(product.id)
+    const matchesTerm = !term || [product.name, product.category, product.slug, cost?.supplier_name, cost?.supplier_sku].join(" ").toLowerCase().includes(term)
+    const sellingPaise = Math.round(Number(product.price) * 100)
+    const matchesCost = costFilter === "all" || (costFilter === "missing" && !cost)
+      || (costFilter === "below-cost" && !!cost && sellingPaise < Number(cost.unit_cost_paise))
+      || (costFilter === "recorded" && !!cost)
+    return matchesTerm && matchesCost
   })
   const selectedHistory = history.filter(row => row.product_id === selectedId)
+
+  function exportCosts() {
+    if (!authorized || loading || error || !visibleProducts.length) return
+    downloadCsv("timora-product-costs.csv", [
+      ["Product", "Slug", "Supplier", "Supplier SKU", "Selling price INR", "Purchase cost INR", "Unit price less purchase cost INR", "Status"],
+      ...visibleProducts.map(product => {
+        const cost = costByProduct.get(product.id)
+        const price = Math.round(Number(product.price) * 100)
+        return [product.name, product.slug, cost?.supplier_name ?? "", cost?.supplier_sku ?? "", price / 100,
+          cost ? Number(cost.unit_cost_paise) / 100 : "", cost ? (price - Number(cost.unit_cost_paise)) / 100 : "", product.is_active ? "Active" : "Inactive"]
+      }),
+    ])
+  }
 
   function editCost(product: Product) {
     const cost = costByProduct.get(product.id)
@@ -95,6 +118,7 @@ export default function ProductCostsPage() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!authorized || saving) return
     if (!selected) return
     const rupees = Number(costRupees)
     if (!Number.isFinite(rupees) || rupees <= 0 || !Number.isSafeInteger(Math.round(rupees * 100))) {
@@ -130,6 +154,7 @@ export default function ProductCostsPage() {
   }
 
   if (checking) return <main className="min-h-screen bg-[#090a0b] p-8 text-center text-sm text-white/50">Checking administrator access…</main>
+  if (!authorized) return <main className="min-h-screen bg-[#090a0b] p-8 text-center text-white"><p role="alert">{error || "Administrator access required."}</p><Link href="/admin" className="mt-4 inline-block text-sm text-[#e3ca96]">Return to dashboard</Link></main>
 
   return <main className="min-h-screen bg-[#090a0b] px-4 py-8 text-[#f6f5f0] sm:px-6">
     <div className="mx-auto max-w-7xl">
@@ -147,13 +172,13 @@ export default function ProductCostsPage() {
       {notice && <p role="status" className="mt-5 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-4 text-sm text-emerald-200">{notice}</p>}
       <div className="mt-6 grid gap-5 xl:grid-cols-[1.05fr_.95fr]">
         <section className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
-          <div className="border-b border-white/10 p-4"><div className="flex items-center gap-2"><Package className="size-4 text-[#c9a96e]"/><h2 className="font-semibold">Catalogue</h2></div><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search products…" className={inputClass}/></div>
+          <div className="border-b border-white/10 p-4"><div className="flex items-center gap-2"><Package className="size-4 text-[#c9a96e]"/><h2 className="font-semibold">Catalogue</h2></div><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search products, suppliers or SKUs…" aria-label="Search products, suppliers or SKUs" className={inputClass}/><div className="mt-3 flex flex-wrap items-center gap-2"><select aria-label="Filter purchase cost" value={costFilter} onChange={e=>setCostFilter(e.target.value)} className="min-h-10 rounded-lg border border-white/10 bg-[#11120f] px-2 text-xs"><option value="all">All costs</option><option value="missing">Missing cost</option><option value="recorded">Cost recorded</option><option value="below-cost">Selling below cost</option></select><button type="button" onClick={exportCosts} disabled={loading || Boolean(error) || !visibleProducts.length} className="min-h-10 rounded-full border border-[#c9a96e]/40 px-3 text-xs text-[#e3ca96] disabled:opacity-40">Export filtered costs</button></div></div>
           <div className="max-h-[680px] overflow-y-auto divide-y divide-white/[0.06]">
             {visibleProducts.map(product => {
               const cost = costByProduct.get(product.id)
               return <button type="button" key={product.id} onClick={() => editCost(product)} className={`flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition hover:bg-white/[0.035] ${selectedId === product.id ? "bg-[#c9a96e]/[0.07]" : ""}`}>
                 <span className="min-w-0"><span className="block truncate text-sm font-medium">{product.name}</span><span className="mt-1 block text-xs text-white/40">{product.category} · Selling {money(Math.round(Number(product.price) * 100))} · {product.is_active ? "Active" : "Inactive"}</span></span>
-                <span className="shrink-0 text-right"><span className="block text-sm">{cost ? money(cost.unit_cost_paise) : "Not set"}</span><span className="mt-1 block text-[10px] text-white/35">{cost ? "Purchase cost" : "Cost missing"}</span></span>
+                <span className="shrink-0 text-right"><span className="block text-sm">{cost ? money(cost.unit_cost_paise) : "Not set"}</span><span className="mt-1 block text-[10px] text-white/35">{cost ? "Purchase cost" : "Cost missing"}</span>{cost && <span className={`mt-1 block text-[10px] ${Math.round(Number(product.price)*100) < Number(cost.unit_cost_paise) ? "text-red-300" : "text-[#e3ca96]"}`}>Price less cost: {money(Math.round(Number(product.price)*100) - Number(cost.unit_cost_paise))}</span>}</span>
               </button>
             })}
             {!visibleProducts.length && <p className="p-8 text-center text-sm text-white/40">No matching products.</p>}
