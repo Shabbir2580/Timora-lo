@@ -11,16 +11,21 @@ import { SearchBar } from "@/components/store/search-bar"
 import { AdPlacement } from "@/components/store/ad-placement"
 import { createClient } from "@/lib/supabase/server"
 
+type QueryValue = string | string[] | undefined
 type ProductsPageProps = {
   searchParams: Promise<{
-    q?: string
-    deals?: string
-    category?: string
-    sort?: string
-    minPrice?: string
-    maxPrice?: string
-    inStock?: string
+    q?: QueryValue
+    deals?: QueryValue
+    category?: QueryValue
+    sort?: QueryValue
+    minPrice?: QueryValue
+    maxPrice?: QueryValue
+    inStock?: QueryValue
   }>
+}
+
+function firstQueryValue(value: QueryValue): string | undefined {
+  return Array.isArray(value) ? value[0] : value
 }
 
 type DatabaseProduct = {
@@ -90,7 +95,16 @@ function buildProductsUrl(values: Record<string, string | undefined>) {
 }
 
 export default async function ProductsPage({ searchParams }: ProductsPageProps) {
-  const params = await searchParams
+  const raw = await searchParams
+  const params = {
+    q: firstQueryValue(raw.q)?.slice(0, 200),
+    deals: firstQueryValue(raw.deals),
+    category: firstQueryValue(raw.category),
+    sort: firstQueryValue(raw.sort),
+    minPrice: firstQueryValue(raw.minPrice),
+    maxPrice: firstQueryValue(raw.maxPrice),
+    inStock: firstQueryValue(raw.inStock),
+  }
   const query = (params.q ?? "").trim().toLowerCase()
   const dealsOnly = params.deals === "1"
   const categorySlug = (params.category ?? "").trim().toLowerCase()
@@ -206,16 +220,13 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     const matchesQuery = searchTerms.length === 0 || searchTerms.every((term) => searchableText.includes(term))
     const matchesDeals = !dealsOnly || product.badges.includes("SALE")
     const productCategorySlug = product.categorySlug.toLowerCase()
-    const categoryAliases: Record<string, string[]> = {
-      attar: ["attar", "ittar", "attar-ittar", "fragrance", "perfume-oils"],
-      headphones: ["headphones", "earbuds", "speakers", "audio", "audio-accessories"],
-      accessories: ["accessories", "keyboards", "lifestyle-accessories"],
-    }
-    const matchesCategory = !categorySlug || (
-      categoryAliases[categorySlug]
-        ? categoryAliases[categorySlug].includes(productCategorySlug)
-        : productCategorySlug === categorySlug
-    )
+    const categoryAliases = new Map<string, string[]>([
+      ["attar", ["attar", "ittar", "attar-ittar", "fragrance", "perfume-oils"]],
+      ["headphones", ["headphones", "earbuds", "speakers", "audio", "audio-accessories"]],
+      ["accessories", ["accessories", "keyboards", "lifestyle-accessories"]],
+    ])
+    const aliases = categoryAliases.get(categorySlug)
+    const matchesCategory = !categorySlug || (aliases ? aliases.includes(productCategorySlug) : productCategorySlug === categorySlug)
     const matchesMinPrice = validMinPrice === null || product.price >= validMinPrice
     const matchesMaxPrice = validMaxPrice === null || product.price <= validMaxPrice
     const matchesStock = !inStockOnly || product.stock !== "out_of_stock"

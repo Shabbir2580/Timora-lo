@@ -20,6 +20,8 @@ export interface CartLine {
 interface CartState {
   lines: CartLine[]
   wishlist: string[]
+  hydrated: boolean
+  saveForLater: (id: string, variant?: string) => void
   addToCart: (product: Product, variant?: string, quantity?: number) => void
   removeFromCart: (id: string, variant?: string) => void
   setQuantity: (id: string, quantity: number, variant?: string) => void
@@ -38,7 +40,7 @@ function isLiveProductId(id: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
 }
 
-function maxQuantity(product: Product): number {
+export function maxQuantity(product: Product): number {
   if (product.stock === "out_of_stock") return 0
 
   if (typeof product.stockCount === "number" && Number.isFinite(product.stockCount)) {
@@ -303,6 +305,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     )
   }
 
+  function saveForLater(id: string, variant?: string) {
+    if (!isLiveProductId(id)) return
+    setWishlist((previous) => previous.includes(id) ? previous : [...previous, id])
+    removeFromCart(id, variant)
+  }
+
   function clearCart() {
     setLines([])
   }
@@ -334,6 +342,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const value: CartState = {
     lines,
     wishlist,
+    hydrated,
+    saveForLater,
     addToCart,
     removeFromCart,
     setQuantity,

@@ -37,6 +37,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Database migration contract checks
         run: pnpm check:db-migrations
+      - name: Authentication redirect regression checks
+        run: pnpm check:auth-redirects
+      - name: CSV export regression checks
+        run: pnpm check:csv
       # Validate the refund-aware admin dashboard and finance reports as part of every main push.
       - name: TypeScript validation
         run: pnpm exec tsc --noEmit

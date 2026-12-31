@@ -10,8 +10,9 @@ import {
   Trash2,
   ArrowRight,
   ShieldCheck,
+  Heart,
 } from "lucide-react"
-import { useCart } from "@/lib/cart-context"
+import { maxQuantity, useCart } from "@/lib/cart-context"
 import { formatINR } from "@/lib/format"
 
 export default function CartPage() {
@@ -22,6 +23,8 @@ export default function CartPage() {
     removeFromCart,
     setQuantity,
     clearCart,
+    hydrated,
+    saveForLater,
   } = useCart()
 
   // Keep the cart estimate aligned with the server checkout rule: free shipping at ₹999,
@@ -61,7 +64,9 @@ export default function CartPage() {
         </div>
       </div>
 
-      {!lines.length ? (
+      {!hydrated ? (
+        <p role="status" className="py-12 text-center text-sm text-muted-foreground">Loading your shopping bag…</p>
+      ) : !lines.length ? (
         <section className="rounded-2xl border border-dashed border-border px-5 py-14 text-center sm:px-10">
           <div className="mx-auto grid size-16 place-items-center rounded-full bg-secondary">
             <ShoppingBag
@@ -86,6 +91,7 @@ export default function CartPage() {
             Explore products
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
+          <Link href="/wishlist" className="mt-4 block text-sm font-semibold text-primary hover:underline">View your saved products</Link>
         </section>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -94,13 +100,7 @@ export default function CartPage() {
             className="space-y-3"
           >
             {lines.map(({ product, variant, quantity }) => {
-              const max =
-                product.stock === "out_of_stock"
-                  ? 0
-                  : product.stock === "low_stock" &&
-                      typeof product.stockCount === "number"
-                    ? Math.max(0, Math.floor(product.stockCount))
-                    : 99
+              const max = maxQuantity(product)
 
               const lineKey = `${product.id}-${variant}`
 
@@ -199,6 +199,15 @@ export default function CartPage() {
                         Remove
                       </button>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => saveForLater(product.id, variant)}
+                      className="mt-2 inline-flex min-h-9 w-fit items-center gap-1.5 rounded-lg px-2 text-xs text-primary hover:bg-accent focus-visible:outline-2"
+                    >
+                      <Heart className="size-4" aria-hidden="true" />
+                      Save for later
+                    </button>
 
                     <p className="mt-2 text-right text-sm text-muted-foreground">
                       Line total:{" "}
@@ -313,7 +322,7 @@ export default function CartPage() {
             </Link>
 
             <p className="mt-2 text-center text-xs text-muted-foreground">
-              Choose UPI QR payment or WhatsApp ordering at checkout.
+              Available payment methods are shown at checkout.
             </p>
           </aside>
         </div>

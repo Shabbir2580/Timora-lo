@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   LogOut,
   Search,
+  Download,
   ExternalLink,
   UploadCloud,
   ArrowUpDown,
@@ -24,6 +25,7 @@ import {
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { normalizeImageUrl } from "@/components/store/smart-image"
+import { makeCsv } from "@/lib/csv"
 
 function normalizeVideoUrl(value: string) {
   const trimmed = value.trim()
@@ -730,6 +732,25 @@ export default function AdminProductsPage() {
     return matchesSearch && matchesTag && matchesStatus
   })
 
+  function exportInventory() {
+    if (!authorized || loadingProducts || !filteredProducts.length) return
+    const csv = makeCsv([
+      ["Product", "Slug", "Category", "Price (INR)", "Compare-at price (INR)", "Stock", "Visibility", "Tags"],
+      ...filteredProducts.map((product) => [
+        product.name, product.slug, product.category, product.price,
+        product.compare_at_price ?? "", product.stock, product.is_active ? "Active" : "Hidden", (product.tags ?? []).join(", "),
+      ]),
+    ])
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }))
+    const link = document.createElement("a")
+    link.href = url
+    link.download = "timora-inventory-" + new Date().toISOString().slice(0, 10) + ".csv"
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
   if (checkingAccess) {
     return (
       <main className="grid min-h-screen place-items-center bg-[#0b0b0a] text-[#d4af37]">
@@ -1174,7 +1195,13 @@ export default function AdminProductsPage() {
 
         <section className="mt-8">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-lg font-medium">Product catalogue</h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-lg font-medium">Product catalogue</h2>
+              <button type="button" onClick={exportInventory} disabled={loadingProducts || !filteredProducts.length} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#d4af37]/40 px-3 text-xs text-[#e4c878] hover:bg-[#d4af37]/10 disabled:opacity-40">
+                <Download className="size-4" aria-hidden="true" />
+                Export filtered CSV ({filteredProducts.length})
+              </button>
+            </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <label className="flex min-h-10 items-center gap-2 rounded-full border border-white/10 bg-[#11110f] px-3 sm:w-64">
                 <Search className="size-4 shrink-0 text-white/40" />

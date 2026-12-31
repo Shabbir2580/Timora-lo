@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { ArrowLeft, Heart, ShoppingBag, LoaderCircle, RefreshCw, AlertCircle, Trash2, ShoppingCart } from "lucide-react"
 import type { Product, ProductBadge, StockState } from "@/lib/data"
 import { useCart } from "@/lib/cart-context"
@@ -31,8 +31,8 @@ function toProduct(row: DatabaseProduct): Product {
   const image = row.image_url || row.images?.[0] || "/timora/watch.png"
   const stock: StockState =
     stockCount <= 0 ? "out_of_stock" : stockCount <= 5 ? "low_stock" : "in_stock"
-  const explicitlyOnSale = Array.isArray(row.tags) && row.tags.some((tag) => tag.trim().toLowerCase() === "sale")
-  const badges: ProductBadge[] = explicitlyOnSale && Number.isFinite(mrp) && mrp > price ? ["SALE"] : []
+  const explicitlyOnSale = Array.isArray(row.tags) && row.tags.some((tag) => typeof tag === "string" && tag.trim().toLowerCase() === "sale")
+  const badges: ProductBadge[] = explicitlyOnSale && Number.isFinite(price) && price >= 0 && Number.isFinite(mrp) && mrp > price ? ["SALE"] : []
 
   return {
     id: row.id,
@@ -66,39 +66,56 @@ function toProduct(row: DatabaseProduct): Product {
 }
 
 export default function WishlistPage() {
-  const { wishlist, toggleWishlist, addToCart } = useCart()
+  const { wishlist, toggleWishlist, addToCart, hydrated } = useCart()
   const [bulkAddMessage, setBulkAddMessage] = useState("")
   const [databaseProducts, setDatabaseProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
   const [retryCount, setRetryCount] = useState(0)
 
-  const loadProducts = useCallback(async () => {
+  // Only query the saved product IDs, in bounded batches. Ignore superseded
+  // requests when a customer adds or removes an item while a fetch is running.
+  useEffect(() => {
+    if (!hydrated) return
+    let cancelled = false
     setLoading(true)
     setLoadError("")
-
-    try {
-      const supabase = createClient()
-      const { data, error } = await supabase
-        .from("products")
-        .select("id,name,slug,description,price,compare_at_price,category,image_url,images,tags,stock,is_active")
-        .eq("is_active", true)
-
-      if (error) throw error
-      setDatabaseProducts(((data ?? []) as DatabaseProduct[]).map(toProduct))
-    } catch (error) {
-      console.error("Wishlist products could not be loaded:", error)
-      setLoadError("We couldn't load your saved products. Check your connection and try again.")
-    } finally {
-      setLoading(false)
+    async function loadProducts() {
+      try {
+        const rows: DatabaseProduct[] = []
+        if (wishlist.length) {
+          const supabase = createClient()
+          for (let offset = 0; offset < wishlist.length; offset += 100) {
+            const { data, error } = await supabase
+              .from("products")
+              .select("id,name,slug,description,price,compare_at_price,category,image_url,images,tags,stock,is_active")
+              .eq("is_active", true)
+              .in("id", wishlist.slice(offset, offset + 100))
+            if (error) throw error
+            rows.push(...((data ?? []) as DatabaseProduct[]))
+            if (cancelled) return
+          }
+        }
+        if (!cancelled) setDatabaseProducts(rows.map(toProduct))
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Wishlist products could not be loaded:", error)
+          setLoadError("We couldn't load your saved products. Check your connection and try again.")
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
     }
-  }, [])
-
-  useEffect(() => {
     void loadProducts()
-  }, [loadProducts, retryCount])
+    return () => { cancelled = true }
+  }, [hydrated, wishlist, retryCount])
 
-  const savedProducts = databaseProducts.filter((product) => wishlist.includes(product.id))
+  const productsById = new Map(databaseProducts.map((product) => [product.id, product]))
+  const savedProducts = wishlist.flatMap((id) => {
+    const product = productsById.get(id)
+    return product ? [product] : []
+  })
+  const unavailableIds = wishlist.filter((id) => !productsById.has(id))
 
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -125,7 +142,7 @@ export default function WishlistPage() {
           <p className="text-sm text-muted-foreground">
             {loading || loadError ? " " : `${savedProducts.length} ${savedProducts.length === 1 ? "product" : "products"} saved`}
           </p>
-          {!loading && !loadError && savedProducts.length > 0 && (
+          {!loading && !loadError && wishlist.length > 0 && (
             <div className="flex flex-wrap items-center gap-4">
               <button
                 type="button"
@@ -147,7 +164,7 @@ export default function WishlistPage() {
                 type="button"
                 onClick={() => {
                   if (window.confirm("Remove all saved products from your wishlist?")) {
-                    savedProducts.forEach((product) => toggleWishlist(product.id))
+                    wishlist.forEach((id) => toggleWishlist(id))
                   }
                 }}
                 className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/10 px-3 text-xs text-white/55 transition hover:border-red-300/30 hover:text-red-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -163,6 +180,15 @@ export default function WishlistPage() {
         </div>
 
         {bulkAddMessage && <p role="status" className="mb-4 rounded-lg border border-[#d4af37]/25 bg-[#d4af37]/[0.06] px-3 py-2 text-sm text-[#dfc797]">{bulkAddMessage}</p>}
+
+        {!loading && !loadError && unavailableIds.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4 text-sm">
+            <p>{unavailableIds.length} saved {unavailableIds.length === 1 ? "product is" : "products are"} no longer listed.</p>
+            <button type="button" onClick={() => unavailableIds.forEach((id) => toggleWishlist(id))} className="min-h-10 text-sm font-semibold text-primary hover:underline">
+              Remove unavailable items
+            </button>
+          </div>
+        )}
 
         {loading ? (
           <div role="status" className="flex min-h-56 items-center justify-center gap-2 text-sm text-muted-foreground">
