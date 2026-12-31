@@ -229,8 +229,8 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
       </style></head><body><main class="sheet"><div class="topline"></div>
         <header>
           <div><p class="brand-mark">${safe(businessName).toUpperCase()}</p><p class="tagline">Timeless style. Modern shopping.</p><p class="seller">Seller: ${safe(businessName)}${sellerDetails ? `<br>${sellerDetails}` : "<br>Customer care: Contact Timora through the website support centre"}</p></div>
-          <div class="right"><div class="eyebrow">Official order document</div><h1 class="doc-title">INVOICE</h1>
-            <div class="meta"><b>Invoice no.</b> ${safe(invoiceNumber)}<br><b>Invoice date</b> ${safe(date(order.created_at))}<br><b>Order date</b> ${safe(date(order.created_at))}<br><b>Order ID</b> ${safe(order.id)}</div>
+          <div class="right"><div class="eyebrow">Order record</div><h1 class="doc-title">ORDER INVOICE</h1>
+            <div class="meta"><b>Document reference</b> ${safe(invoiceNumber)}<br><b>Order date</b> ${safe(date(order.created_at))}<br><b>Order ID</b> ${safe(order.id)}</div>
           </div>
         </header>
         <section class="summary-strip">
@@ -269,7 +269,7 @@ export function InvoiceButton({ order, admin = false }: { order: InvoiceOrder; a
           <div><div class="payment-label">Payment recorded</div><div class="payment-value">${safe(dateTime(paymentRecordedAt))}</div></div>
           <div><div class="payment-label">Transaction / reference</div><div class="payment-value">${safe(paymentReference)}</div></div>
         </div></section>
-        <div class="note">This invoice reflects the order and payment information currently recorded by ${safe(businessName)}. Product prices and totals are shown from the order record. ${storeProfile?.return_policy ? safe(storeProfile.return_policy) : "Please retain this document for your records."}</div>
+        <div class="note"><strong>GST information:</strong> ${storeProfile?.gstin ? `Seller GSTIN: ${safe(storeProfile.gstin)}.` : "Seller GSTIN has not been configured."} Delivery state: ${safe(order.state)}. Item-level HSN/SAC, taxable values and GST rates/amounts are not available in this order record. This document is not a verified GST tax invoice; no tax amounts have been inferred.</div><div class="note">This invoice reflects the order and payment information currently recorded by ${safe(businessName)}. Product prices and totals are shown from the order record. ${storeProfile?.return_policy ? safe(storeProfile.return_policy) : "Please retain this document for your records."}</div>
         <footer><div><div class="thanks">Thank you for choosing Timora.</div><div>We appreciate your trust in us.</div></div><div class="footer-right">${safe(businessName).toUpperCase()} · Timeless style. Modern shopping.<br>Generated on ${safe(dateTime(new Date().toISOString()))}</div></footer>
       </main><script>window.onload=()=>{window.focus();window.print()}</script></body></html>`
 

@@ -36,6 +36,7 @@ export default function OrderDetailPage() {
   const [cancelling, setCancelling] = useState(false)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
+  const [trackingMessage,setTrackingMessage] = useState("")
 
   const load = useCallback(async () => {
     setLoading(true); setError("")
@@ -79,6 +80,11 @@ export default function OrderDetailPage() {
     finally { setCancelling(false) }
   }
 
+  async function copyTracking(){
+    if(!order?.tracking_number)return
+    try{await navigator.clipboard.writeText(order.tracking_number);setTrackingMessage("Tracking number copied.")}catch{setTrackingMessage("Select and copy the tracking number manually.")}
+  }
+
   const currentIndex = stages.findIndex(s => s.key === order?.order_status)
   const canRequestReturn = order?.order_status === "delivered" && Boolean(order.delivered_at)
 
@@ -99,7 +105,7 @@ export default function OrderDetailPage() {
             const timestamp = stage.key === "shipped" ? order.shipped_at : stage.key === "delivered" ? order.delivered_at : null
             return <li key={stage.key} className="flex gap-3"><span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full border ${complete ? "border-[#c9a96e]/50 bg-[#c9a96e]/15 text-[#e3ca96]" : "border-white/10 text-white/25"}`}>{complete ? <CheckCircle2 className="size-4"/> : <Clock3 className="size-4"/>}</span><div className="flex-1 border-b border-white/[0.07] pb-4"><div className="flex flex-wrap justify-between gap-2"><p className={`text-sm ${complete ? "text-white" : "text-white/40"}`}>{stage.label}</p>{timestamp && <time className="text-xs text-white/40">{dateTime(timestamp)}</time>}</div><p className="mt-1 text-xs text-white/40">{stage.description}</p></div></li>
           })}</ol>}
-          {(order.courier_name || order.tracking_number) && <div className="mt-5 grid gap-3 rounded-xl border border-white/10 bg-black/20 p-4 sm:grid-cols-2"><div className="flex items-start gap-3"><Truck className="size-5 text-[#c9a96e]"/><div><p className="text-xs text-white/40">Courier</p><p className="mt-1 text-sm">{order.courier_name || "Not provided"}</p></div></div><div><p className="text-xs text-white/40">Tracking number</p><p className="mt-1 break-all font-mono text-sm">{order.tracking_number || "Not provided"}</p></div></div>}
+          {(order.courier_name || order.tracking_number) && <div className="mt-5 grid gap-3 rounded-xl border border-white/10 bg-black/20 p-4 sm:grid-cols-2"><div className="flex items-start gap-3"><Truck className="size-5 text-[#c9a96e]"/><div><p className="text-xs text-white/40">Courier</p><p className="mt-1 text-sm">{order.courier_name || "Not provided"}</p></div></div><div><p className="text-xs text-white/40">Tracking number</p><p className="mt-1 break-all font-mono text-sm">{order.tracking_number || "Not provided"}</p>{order.tracking_number&&<button type="button" onClick={()=>void copyTracking()} className="mt-2 min-h-10 rounded-lg border border-white/20 px-3 text-xs text-[#e3ca96]">Copy tracking number</button>}{trackingMessage&&<p role="status" className="mt-1 text-xs text-white/60">{trackingMessage}</p>}</div><p className="text-xs leading-5 text-white/45 sm:col-span-2">Use the tracking number on the named courier’s official website. This timeline shows Timora’s recorded updates, not live courier scans. <Link href="/support" className="text-[#e3ca96] hover:underline">Contact support</Link> if you need help.</p></div>}
         </section>
         <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.025] p-5 sm:p-6"><h2 className="flex items-center gap-2 font-semibold"><Package className="size-4 text-[#c9a96e]"/> Items</h2><div className="mt-4 divide-y divide-white/10">{items.map(item=><div key={item.id} className="flex justify-between gap-4 py-4"><div className="min-w-0"><p className="text-sm">{item.product_name}</p><p className="mt-1 text-xs text-white/40">Qty {item.quantity}{item.variant && item.variant !== "Default" ? ` · ${item.variant}` : ""}</p></div><p className="shrink-0 text-sm">{money(item.line_total_paise)}</p></div>)}</div><div className="mt-3 space-y-2 border-t border-white/10 pt-4 text-sm"><div className="flex justify-between text-white/55"><span>Subtotal</span><span>{money(order.subtotal_paise)}</span></div>{order.discount_paise > 0 && <div className="flex justify-between text-emerald-200"><span>Discount {order.coupon_code ? `(${order.coupon_code})` : ""}</span><span>−{money(order.discount_paise)}</span></div>}<div className="flex justify-between text-white/55"><span>Shipping</span><span>{money(order.shipping_paise)}</span></div><div className="flex justify-between border-t border-white/10 pt-3 font-semibold"><span>Total</span><span className="text-[#e3ca96]">{money(order.total_paise)}</span></div><p className="pt-1 text-xs capitalize text-white/40"><CreditCard className="mr-1 inline size-3"/>{order.payment_provider === "cod" ? "Cash on delivery" : order.payment_provider === "razorpay" ? "Razorpay" : order.payment_provider === "upi_qr" ? "UPI QR" : order.payment_provider === "whatsapp" ? "WhatsApp" : order.payment_provider || "Payment method unavailable"} · Payment: {order.payment_status}</p></div></section>
         <section className="mt-5 grid gap-5 sm:grid-cols-2">

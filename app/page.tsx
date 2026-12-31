@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import type { User } from "@supabase/supabase-js"
 import { useCart } from "@/lib/cart-context"
+import { LanguageSwitch, useLanguage } from "@/lib/language-context"
 import { createClient } from "@/lib/supabase/client"
 import {
   ArrowDownRight,
@@ -72,6 +73,7 @@ export default function HomePage() {
   const [authChecked, setAuthChecked] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const { wishlist, toggleWishlist } = useCart()
+  const { t } = useLanguage()
 
   useEffect(() => {
     const supabase = createClient()
@@ -187,26 +189,27 @@ export default function HomePage() {
 
           <nav className="hidden items-center gap-8 lg:flex">
             <Link href="/" className="text-xs text-white/80 transition hover:text-[#d8bc88]">
-              Home
+              {t("Home")}
             </Link>
             <Link href="/products" className="text-xs text-white/60 transition hover:text-[#d8bc88]">
-              Shop all
+              {t("Shop all")}
             </Link>
             <Link href="/products?category=watches" className="text-xs text-white/60 transition hover:text-[#d8bc88]">
-              Watches
+              {t("Watches")}
             </Link>
             <Link href="/products?category=headphones" className="text-xs text-white/60 transition hover:text-[#d8bc88]">
-              Audio
+              {t("Audio")}
             </Link>
             <Link href="/products?category=attar" className="text-xs text-white/60 transition hover:text-[#d8bc88]">
-              Attar
+              {t("Attar")}
             </Link>
             <Link href="/products?sort=newest" className="text-xs text-white/60 transition hover:text-[#d8bc88]">
-              New arrivals
+              {t("New arrivals")}
             </Link>
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <div className="hidden sm:block"><LanguageSwitch /></div>
             <SearchBar className="hidden w-40 md:block lg:w-52" luxury />
 
             <Link
@@ -265,6 +268,7 @@ export default function HomePage() {
               <SearchBar className="w-full" luxury />
             </div>
             <div className="flex flex-col">
+              <div className="py-2"><LanguageSwitch /></div>
               {[
                 ...(user ? [["My Account", "/orders"]] : [["Login / Sign Up", "/login"]]),
                 ["My Orders", "/orders"],
@@ -281,7 +285,7 @@ export default function HomePage() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="border-b border-white/10 py-3.5 text-sm text-white/75 hover:text-[#d8bc88]"
                 >
-                  {label}
+                  {t(label)}
                 </Link>
               ))}
             </div>

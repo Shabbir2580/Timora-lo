@@ -13,6 +13,7 @@ import {
   Package,
 } from "lucide-react"
 import { useCart } from "@/lib/cart-context"
+import { LanguageSwitch, useLanguage } from "@/lib/language-context"
 import { SearchBar } from "./search-bar"
 import { AccountMenu } from "./account-menu"
 
@@ -34,6 +35,7 @@ const navLinks = [
 
 export function Navbar() {
   const { count, wishlist } = useCart()
+  const { t } = useLanguage()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [announcementIndex, setAnnouncementIndex] = useState(0)
 
@@ -48,6 +50,7 @@ export function Navbar() {
         <span key={announcementIndex} className="inline-block animate-in fade-in duration-300">
           {announcementMessages[announcementIndex]}
         </span>
+        <span className="ml-3 inline-block"><LanguageSwitch /></span>
       </div>
 
       {/* Desktop navigation */}
@@ -71,7 +74,7 @@ export function Navbar() {
               href={link.href}
               className="rounded-full px-3 py-2.5 text-xs font-medium text-white/65 transition hover:bg-[#d4af37]/10 hover:text-[#f5d76e] xl:px-4"
             >
-              {link.label}
+              {t(link.label)}
             </Link>
           ))}
         </nav>
@@ -208,7 +211,7 @@ export function Navbar() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex min-h-12 items-center justify-between border-b border-white/[0.07] px-2 text-sm text-white/75 transition hover:text-[#f5d76e]"
                 >
-                  {link.label}
+                  {t(link.label)}
                   <ChevronDown className="size-4 -rotate-90 text-[#d4af37]/70" />
                 </Link>
               ))}

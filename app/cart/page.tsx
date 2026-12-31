@@ -14,8 +14,10 @@ import {
 } from "lucide-react"
 import { maxQuantity, useCart } from "@/lib/cart-context"
 import { formatINR } from "@/lib/format"
+import { useLanguage } from "@/lib/language-context"
 
 export default function CartPage() {
+  const { t } = useLanguage()
   const {
     lines,
     subtotal,
@@ -42,7 +44,7 @@ export default function CartPage() {
         </p>
 
         <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
-          Shopping bag
+          {t("Shopping bag")}
         </h1>
 
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
@@ -58,7 +60,7 @@ export default function CartPage() {
               className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border px-3 text-xs text-muted-foreground transition hover:border-red-300/30 hover:text-red-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Trash2 className="size-3.5" aria-hidden="true" />
-              Clear bag
+              {t("Clear bag")}
             </button>
           )}
         </div>
@@ -76,7 +78,7 @@ export default function CartPage() {
           </div>
 
           <h2 className="mt-5 text-xl font-bold">
-            Your bag is waiting
+            {t("Your bag is waiting")}
           </h2>
 
           <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
@@ -88,10 +90,10 @@ export default function CartPage() {
             href="/products"
             className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
           >
-            Explore products
+            {t("Explore products")}
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
-          <Link href="/wishlist" className="mt-4 block text-sm font-semibold text-primary hover:underline">View your saved products</Link>
+          <Link href="/wishlist" className="mt-4 block text-sm font-semibold text-primary hover:underline">{t("View your saved products")}</Link>
         </section>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -196,7 +198,7 @@ export default function CartPage() {
                         className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-destructive hover:bg-accent"
                       >
                         <Trash2 className="size-4" aria-hidden="true" />
-                        Remove
+                        {t("Remove")}
                       </button>
                     </div>
 
@@ -206,7 +208,7 @@ export default function CartPage() {
                       className="mt-2 inline-flex min-h-9 w-fit items-center gap-1.5 rounded-lg px-2 text-xs text-primary hover:bg-accent focus-visible:outline-2"
                     >
                       <Heart className="size-4" aria-hidden="true" />
-                      Save for later
+                      {t("Save for later")}
                     </button>
 
                     <p className="mt-2 text-right text-sm text-muted-foreground">
@@ -241,12 +243,12 @@ export default function CartPage() {
                 className="size-4 rotate-180"
                 aria-hidden="true"
               />
-              Continue shopping
+              {t("Continue shopping")}
             </Link>
           </section>
 
           <aside className="h-fit rounded-2xl border border-border bg-card p-5 sm:p-6 lg:sticky lg:top-24">
-            <h2 className="text-lg font-bold">Order summary</h2>
+            <h2 className="text-lg font-bold">{t("Order summary")}</h2>
 
             <section aria-label="Free shipping progress" className="mt-4 rounded-xl border border-[#d4af37]/20 bg-[#d4af37]/[0.045] p-3.5">
               {subtotal >= freeShippingThreshold ? (
@@ -317,7 +319,7 @@ export default function CartPage() {
               href="/checkout"
               className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
             >
-              Proceed to checkout
+              {t("Proceed to checkout")}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
 
