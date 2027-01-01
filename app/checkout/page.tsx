@@ -145,7 +145,7 @@ function toAddressForm(address: Address): AddressForm {
 }
 
 export default function CheckoutPage() {
-  const { lines, count, subtotal, clearCart } = useCart()
+  const { lines, count, subtotal, clearCart, hydrated } = useCart()
   const supabase = useMemo(() => createClient(), [])
 
   const [submitted, setSubmitted] = useState(false)
@@ -846,6 +846,10 @@ export default function CheckoutPage() {
   const whatsappUrl =
     `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`
 
+  if (!hydrated) {
+    return <main className="mx-auto min-h-[65vh] max-w-3xl px-4 py-12" aria-busy="true"><div role="status" className="rounded-2xl border border-border bg-card p-6"><p className="text-sm font-semibold text-primary">Preparing checkout…</p><p className="mt-2 text-sm text-muted-foreground">Restoring your saved shopping bag.</p><div aria-hidden="true" className="mt-5 space-y-3 animate-pulse motion-reduce:animate-none"><div className="h-12 rounded-lg bg-secondary"/><div className="h-24 rounded-lg bg-secondary"/><div className="h-12 rounded-lg bg-secondary"/></div></div></main>
+  }
+
   if (lines.length === 0 && !submittedOrderLines) {
     return (
       <main className="flex min-h-[65vh] flex-col items-center justify-center bg-background px-5 text-center text-foreground">
@@ -882,22 +886,22 @@ export default function CheckoutPage() {
             TIMORA CHECKOUT
           </p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-            Delivery details
+            {submitted && orderId ? "Order confirmation" : "Delivery & payment"}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Confirm your delivery details before continuing.
+            {submitted && orderId ? "Review your order and payment status below." : "Check your delivery address, choose a payment method and review your total."}
           </p>
         </div>
 
-        <ol aria-label="Checkout steps" className="mb-7 grid grid-cols-3 overflow-hidden rounded-xl border border-[#d4af37]/20 bg-card/60">
+        <ol aria-label="Checkout overview" className="mb-7 grid grid-cols-3 overflow-hidden rounded-xl border border-[#d4af37]/20 bg-card/60">
           {[
             { number: "01", title: "Delivery", detail: "Your address" },
             { number: "02", title: "Payment", detail: "Choose a method" },
             { number: "03", title: "Confirmation", detail: "Order status" },
           ].map((step, index) => (
-            <li key={step.number} className={`relative min-w-0 p-3 sm:p-4 ${index === 0 ? "bg-[#d4af37]/[0.09]" : ""} ${index < 2 ? "border-r border-[#d4af37]/15" : ""}`}>
-              <p className={`text-[10px] font-bold tracking-[0.16em] ${index === 0 ? "text-[#f5d76e]" : "text-muted-foreground"}`}>{step.number}</p>
-              <p className={`mt-1 text-xs font-semibold sm:text-sm ${index === 0 ? "text-foreground" : "text-muted-foreground"}`}>{step.title}</p>
+            <li key={step.number} aria-current={submitted && orderId && index === 2 ? "step" : undefined} className={`relative min-w-0 p-3 sm:p-4 ${submitted && orderId && index === 2 ? "bg-[#d4af37]/[0.09]" : ""} ${index < 2 ? "border-r border-[#d4af37]/15" : ""}`}>
+              <p className={`text-[10px] font-bold tracking-[0.16em] ${submitted && orderId && index === 2 ? "text-[#f5d76e]" : "text-muted-foreground"}`}>{step.number}</p>
+              <p className={`mt-1 text-xs font-semibold sm:text-sm ${!submitted || index === 2 ? "text-foreground" : "text-muted-foreground"}`}>{step.title}</p>
               <p className="mt-1 hidden text-[11px] text-muted-foreground sm:block">{step.detail}</p>
             </li>
           ))}
@@ -916,7 +920,7 @@ export default function CheckoutPage() {
         </div>
 
         {loadingProfile && (
-          <p className="mb-5 text-sm text-muted-foreground">
+          <p role="status" className="mb-5 text-sm text-muted-foreground">
             Checking your account and saved addresses…
           </p>
         )}
@@ -1476,10 +1480,7 @@ export default function CheckoutPage() {
                 aria-hidden="true"
               />
               <p className="text-xs leading-5 text-muted-foreground">
-                Saved addresses are linked to your signed-in account.
-                Orders are saved in Supabase for signed-in customers. Payment
-                remains pending until independently verified. Do not dispatch
-                an order until payment and stock have been verified.
+                Your saved addresses are linked to your account. Online payments remain pending until verified. You can review your order status from My Orders after placing your order.
               </p>
             </div>
 

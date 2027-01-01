@@ -49,7 +49,7 @@ export default function CartPage() {
 
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
-            {count} item{count === 1 ? "" : "s"} in your bag
+            {hydrated ? `${count} item${count === 1 ? "" : "s"} in your bag` : t("Loading your shopping bag…")}
           </p>
           {lines.length > 1 && (
             <button
@@ -97,6 +97,7 @@ export default function CartPage() {
         </section>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <a href="#bag-summary" className="flex items-center justify-between gap-3 rounded-xl border border-[#d4af37]/25 bg-card px-4 py-3 text-sm lg:hidden"><span><span className="block text-xs text-muted-foreground">{t("Estimated total")}</span><strong className="tabular-nums">{formatINR(subtotal + estimatedShipping)}</strong></span><span className="inline-flex min-h-11 items-center gap-1 text-primary">{t("Order summary")} <ArrowRight className="size-4" aria-hidden="true"/></span></a>
           <section
             aria-label="Items in your shopping bag"
             className="space-y-3"
@@ -161,7 +162,7 @@ export default function CartPage() {
                               variant,
                             )
                           }
-                          className="grid size-9 place-items-center rounded-l-lg hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+                          className="grid size-11 place-items-center rounded-l-lg hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <Minus className="size-4" aria-hidden="true" />
                         </button>
@@ -184,7 +185,7 @@ export default function CartPage() {
                               variant,
                             )
                           }
-                          className="grid size-9 place-items-center rounded-r-lg hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+                          className="grid size-11 place-items-center rounded-r-lg hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <Plus className="size-4" aria-hidden="true" />
                         </button>
@@ -195,7 +196,7 @@ export default function CartPage() {
                         onClick={() =>
                           removeFromCart(product.id, variant)
                         }
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-destructive hover:bg-accent"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm text-destructive hover:bg-accent"
                       >
                         <Trash2 className="size-4" aria-hidden="true" />
                         {t("Remove")}
@@ -205,7 +206,7 @@ export default function CartPage() {
                     <button
                       type="button"
                       onClick={() => saveForLater(product.id, variant)}
-                      className="mt-2 inline-flex min-h-9 w-fit items-center gap-1.5 rounded-lg px-2 text-xs text-primary hover:bg-accent focus-visible:outline-2"
+                      className="mt-2 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg px-2 text-xs text-primary hover:bg-accent focus-visible:outline-2"
                     >
                       <Heart className="size-4" aria-hidden="true" />
                       {t("Save for later")}
@@ -247,7 +248,7 @@ export default function CartPage() {
             </Link>
           </section>
 
-          <aside className="h-fit rounded-2xl border border-border bg-card p-5 sm:p-6 lg:sticky lg:top-24">
+          <aside id="bag-summary" className="h-fit scroll-mt-24 rounded-2xl border border-border bg-card p-5 sm:p-6 lg:sticky lg:top-24">
             <h2 className="text-lg font-bold">{t("Order summary")}</h2>
 
             <section aria-label="Free shipping progress" className="mt-4 rounded-xl border border-[#d4af37]/20 bg-[#d4af37]/[0.045] p-3.5">
@@ -297,11 +298,11 @@ export default function CartPage() {
 
               <div className="border-t border-border pt-4">
                 <div className="flex justify-between gap-4 text-base font-bold">
-                  <span>Subtotal</span>
-                  <span>{formatINR(subtotal)}</span>
+                  <span>{t("Estimated total")}</span>
+                  <span className="tabular-nums">{formatINR(subtotal + estimatedShipping)}</span>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Estimated total before any coupon: {formatINR(subtotal + estimatedShipping)}. Final shipping and discounts are confirmed at checkout.
+                  Before any coupon. Final shipping and discounts are confirmed at checkout.
                 </p>
               </div>
             </div>

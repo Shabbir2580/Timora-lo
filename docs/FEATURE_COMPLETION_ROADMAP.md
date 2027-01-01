@@ -136,3 +136,9 @@ This roadmap tracks source changes separately from live verification. No item is
 - One main-branch changeset for responsive navigation, catalogue loading/empty/error separation, retry handling, accessible search and native quick-view dialog, partial Hindi labels, saved-cart reminder placement, and supplier/seller empty states.
 - No schema, payment, stock or deployment-settings changes. Vercel Git integration builds from main; no extra manual deployment or preview is needed.
 - Verify on 320px, 375px, tablet and desktop: navigation, real cart badge, search via keyboard and touch, Escape from quick view, focus restoration, same-tab product links, catalogue retry, seller and supplier error/empty states. Hindi remains partial. Database-dependent end-to-end checks require an available Supabase project.
+
+## Shopping journey maintenance — 31 December 2026
+- Checkout waits for cart hydration rather than flashing an empty cart. Order confirmation heading and overview reflect the submitted state; customer-facing security notes no longer contain internal fulfilment instructions.
+- Cart prioritizes estimated total and adds a mobile summary jump link; quantity and save/remove controls are larger.
+- Product cards display real cart quantity and disable add controls at the listed stock limit; search supports clearing browser-local history and image fallbacks. Home gets accessible quick navigation and Hindi labels.
+- No changes to payment calculations, order placement APIs or live inventory. Test the new database and complete browser and CI checks before combining these changes with the planned Vercel cutover.

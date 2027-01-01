@@ -4,6 +4,7 @@ import Link from "next/link"
 import { SmartImage } from "@/components/store/smart-image"
 import { AdPlacement } from "@/components/store/ad-placement"
 import { SearchBar } from "@/components/store/search-bar"
+import { MobileBottomNav } from "@/components/store/mobile-bottom-nav"
 import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import type { User } from "@supabase/supabase-js"
@@ -169,7 +170,7 @@ export default function HomePage() {
   }, [activeCategory, featuredProducts])
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#0b0b0a] text-[#f5f1e8]">
+    <main className="min-h-screen overflow-hidden bg-[#0b0b0a] pb-[calc(4rem+env(safe-area-inset-bottom))] text-[#f5f1e8] lg:pb-0">
       {/* Announcement bar */}
       <div className="border-b border-white/10 bg-[#c9a96e] px-4 py-2.5 text-center text-[10px] font-semibold uppercase tracking-[0.19em] text-[#17130c] sm:text-xs">
         Discover your next favourite · Explore the Timora collection
@@ -806,6 +807,7 @@ export default function HomePage() {
           <p>Designed with intention.</p>
         </div>
       </footer>
+      <MobileBottomNav />
     </main>
   )
 }

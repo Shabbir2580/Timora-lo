@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import { Search, Clock, TrendingUp, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/client"
+import { useLanguage } from "@/lib/language-context"
 
 type SearchProduct = {
   id: string
@@ -30,6 +31,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
   const [popularCategories, setPopularCategories] = useState<string[]>([])
   const [categoriesLoaded, setCategoriesLoaded] = useState(false)
   const router = useRouter()
+  const { t } = useLanguage()
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const suggestionsId = useId()
@@ -226,15 +228,15 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
             ? "border-[#d4af37]/30 bg-[#11110f]/95 text-[#f5f1e8] shadow-[0_4px_18px_rgba(0,0,0,0.16)] focus-within:border-[#d4af37] focus-within:bg-[#15140f] focus-within:ring-[#d4af37]/20"
             : "border-input bg-card focus-within:border-ring focus-within:ring-ring/30"
         )}>
-          <button type="submit" aria-label="Submit search" disabled={!query.trim()} className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground disabled:opacity-60"><Search className="size-4" aria-hidden /></button>
+          <button type="submit" aria-label={t("Submit search")} disabled={!query.trim()} className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground disabled:opacity-60"><Search className="size-4" aria-hidden /></button>
           <input
             ref={inputRef}
             type="search"
             value={query}
             onChange={(e) => changeQuery(e.target.value)}
             onFocus={() => setOpen(true)}
-            placeholder="Search products and categories..."
-            aria-label="Search products"
+            placeholder={t("Search products and categories...")}
+            aria-label={t("Search products")}
             aria-controls={open ? suggestionsId : undefined}
             maxLength={120}
             className={cn("min-w-0 w-full bg-transparent text-sm outline-none", luxury ? "text-[#f5f1e8] placeholder:text-white/45" : "placeholder:text-muted-foreground")}
@@ -243,7 +245,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
             <button
               type="button"
               onClick={() => { changeQuery(""); inputRef.current?.focus() }}
-              aria-label="Clear search"
+              aria-label={t("Clear search")}
               className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
               <X className="size-4" aria-hidden />
@@ -263,9 +265,9 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
             <div className={cn("grid gap-4 p-4 sm:grid-cols-2", luxury && "bg-gradient-to-br from-[#d4af37]/[0.06] via-transparent to-transparent")}>
               <div>
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  <Clock className="size-3.5" aria-hidden /> Recent searches
+                  <Clock className="size-3.5" aria-hidden /> {t("Recent searches")}
                 </p>
-                {recentSearches.length > 0 && <button type="button" onClick={clearHistory} className="mb-2 min-h-8 text-xs text-muted-foreground underline hover:text-foreground">Clear recent searches</button>}
+                {recentSearches.length > 0 && <button type="button" onClick={clearHistory} className="mb-2 min-h-8 text-xs text-muted-foreground underline hover:text-foreground">{t("Clear search history")}</button>}
                 <ul className="space-y-1">
                   {recentSearches.length === 0 && <li className="px-2.5 py-2 text-xs text-muted-foreground">Your recent searches will appear here.</li>}
                   {recentSearches.map((term) => (
@@ -283,7 +285,7 @@ export function SearchBar({ className, initialQuery = "", luxury = false }: { cl
               </div>
               <div>
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  <TrendingUp className="size-3.5" aria-hidden /> Popular categories
+                  <TrendingUp className="size-3.5" aria-hidden /> {t("Popular categories")}
                 </p>
                 <ul className="space-y-1">
                   {popularCategories.length === 0 && <li className="px-2.5 py-2 text-xs text-muted-foreground">No suggestions available yet.</li>}

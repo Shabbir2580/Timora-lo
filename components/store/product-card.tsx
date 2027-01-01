@@ -6,14 +6,15 @@ import { SmartImage } from "@/components/store/smart-image"
 import { ArrowRight, Check, Eye, Heart, ShoppingCart, Truck, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Product } from "@/lib/data"
-import { useCart } from "@/lib/cart-context"
+import { maxQuantity, useCart } from "@/lib/cart-context"
+import { useLanguage } from "@/lib/language-context"
 import { Rating } from "./rating"
 import { Price } from "./price"
 import { ProductBadgePill } from "./badges"
 
 export function ProductCard({ product }: { product: Product }) {
-  const { wishlist, toggleWishlist, addToCart } = useCart()
-  const [added, setAdded] = useState(false)
+  const { wishlist, toggleWishlist, addToCart, lines, hydrated } = useCart()
+  const { t } = useLanguage()
   const [quickViewOpen, setQuickViewOpen] = useState(false)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const quickViewTrigger = useRef<HTMLButtonElement>(null)
@@ -26,16 +27,19 @@ export function ProductCard({ product }: { product: Product }) {
   const wished = wishlist.includes(product.id)
   const isLiveProduct = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(product.id)
   const isPreview = !isLiveProduct
-  const outOfStock = product.stock === "out_of_stock"
+  const limit = maxQuantity(product)
+  const outOfStock = limit === 0
+  const bagQuantity = lines.filter(line=>line.product.id===product.id).reduce((sum,line)=>sum+line.quantity,0)
+  const added = bagQuantity > 0
+  const atLimit = !outOfStock && bagQuantity >= limit
   const explicitlyOnSale = (product.tags ?? []).some((tag) => tag.trim().toLowerCase() === "sale")
   const discountPercent = explicitlyOnSale && product.mrp > product.price && product.mrp > 0
     ? Math.round(((product.mrp - product.price) / product.mrp) * 100)
     : 0
 
   function handleAddToCart() {
-    if (outOfStock || isPreview) return
+    if (!hydrated || outOfStock || isPreview || atLimit) return
     addToCart(product)
-    setAdded(true)
   }
 
   return (
@@ -112,7 +116,7 @@ export function ProductCard({ product }: { product: Product }) {
           aria-haspopup="dialog"
           className="absolute bottom-2 left-2 right-2 inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-[#d4af37]/50 bg-[#0b0b0a]/90 px-2 text-[10px] font-semibold text-[#f5d76e] shadow-lg backdrop-blur transition hover:bg-[#d4af37] hover:text-[#17130c] sm:min-h-10 sm:gap-2 sm:px-3 sm:text-xs [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
         >
-          <Eye className="size-3.5" aria-hidden /> Quick view
+          <Eye className="size-3.5" aria-hidden /> {t("Quick view")}
         </button>
       </div>
 
@@ -159,7 +163,7 @@ export function ProductCard({ product }: { product: Product }) {
         <button
           type="button"
           onClick={handleAddToCart}
-          disabled={outOfStock || isPreview}
+          disabled={!hydrated || outOfStock || isPreview || atLimit}
           aria-live="polite"
           className={cn(
             "timora-gold-cta mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
@@ -169,18 +173,22 @@ export function ProductCard({ product }: { product: Product }) {
           )}
         >
           {isPreview ? (
-            "Preview only"
+            t("Preview only")
           ) : outOfStock ? (
-            "Currently unavailable"
+            t("Currently unavailable")
+          ) : !hydrated ? (
+            t("Loading…")
+          ) : atLimit ? (
+            t("Stock limit reached")
           ) : added ? (
-            <><Check className="size-4" aria-hidden /> Added to bag</>
+            <><Check className="size-4 shrink-0" aria-hidden /> {t("Add another")} ({bagQuantity})</>
           ) : (
-            <><ShoppingCart className="size-4" aria-hidden /> Add to bag</>
+            <><ShoppingCart className="size-4 shrink-0" aria-hidden /> {t("Add to bag")}</>
           )}
         </button>
         {added && (
           <Link href="/cart" className="text-center text-xs font-semibold text-primary underline underline-offset-4 hover:opacity-80">
-            View shopping bag
+            {t("View shopping bag")} ({bagQuantity})
           </Link>
         )}
       </div>
@@ -224,12 +232,12 @@ export function ProductCard({ product }: { product: Product }) {
                 type="button"
                 onClick={() => {
                   handleAddToCart()
-                  if (!outOfStock && !isPreview) setQuickViewOpen(false)
+                  if (hydrated && !outOfStock && !isPreview && !atLimit) setQuickViewOpen(false)
                 }}
-                disabled={outOfStock || isPreview}
+                disabled={!hydrated || outOfStock || isPreview || atLimit}
                 className="timora-gold-cta inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#d4af37] px-4 py-3 text-sm font-semibold text-[#17130c] transition hover:bg-[#f5d76e] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <ShoppingCart className="size-4" aria-hidden /> Add to bag
+                <ShoppingCart className="size-4" aria-hidden /> {atLimit ? t("Stock limit reached") : outOfStock ? t("Currently unavailable") : isPreview ? t("Preview only") : !hydrated ? t("Loading…") : t("Add to bag")}
               </button>
               <Link href={`/product/${product.slug}`} onClick={() => setQuickViewOpen(false)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#d4af37]/35 px-4 py-3 text-sm font-semibold text-[#f5d76e] transition hover:bg-[#d4af37]/10">
                 Full product details <ArrowRight className="size-4" aria-hidden />
