@@ -27,6 +27,7 @@ function errorResponse(message: string, status = 400) {
 }
 function readableRpcError(message: string): string {
   const text = message.toLowerCase()
+  if (text.includes("checkout is not yet enabled")) return "Online ordering is temporarily unavailable. Please check back soon."
   if (text.includes("insufficient stock")) return "Stock changed while you were checking out. Please review the quantity and try again."
   if (text.includes("product options are not configured")) return "This product's selected option is not configured for live ordering. Remove it from your cart and add the live catalogue product again."
   if (text.includes("no longer available") || text.includes("not configured for live ordering")) return "One of the products is not available for live ordering. Please remove it and add the currently listed product again."
@@ -223,7 +224,7 @@ export async function POST(request: Request) {
         return errorResponse("Razorpay is temporarily unavailable. Your pending order was cancelled; please try again.", 502)
       }
 
-      const { error: referenceError } = await supabase.rpc("set_razorpay_order_reference", {
+      const { error: referenceError } = await createSupabaseAdminClient(supabaseUrl!, supabaseServiceKey!, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }).rpc("set_razorpay_order_reference", {
         p_order_id: result.order_id,
         p_razorpay_order_id: gatewayOrder.id,
       })
