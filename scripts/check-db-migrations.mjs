@@ -134,9 +134,6 @@ assert.match(advertisingAdmin, /Creative needed before publishing/i, "Campaign l
 
 
 const productsAdmin = read("app/admin/products/page.tsx");
-assert.match(productsAdmin, /if \(role !== "admin"\)[\s\S]*?Only an administrator can permanently delete products/i, "Only admins may permanently delete products.");
-assert.match(productsAdmin, /from\("order_items"\)[\s\S]*?eq\("product_id", product\.id\)/i, "Product deletion must check order history before removing a product.");
-assert.match(productsAdmin, /if \(linkedItems\?\.length\)[\s\S]*?is_active: false[\s\S]*?from\("products"\)[\s\S]*?\.delete\(\)/i, "Products with order history must be archived instead of deleted.");
 assert.match(productsAdmin, /Each product can have up to 2 videos/i, "Product video upload must enforce the two-video limit.");
 assert.match(productsAdmin, /The video must be 100 MB or smaller/i, "Product video upload must enforce the file-size limit.");
 
@@ -149,7 +146,6 @@ assert.match(adminOrders, /verify_order_payment/i, "Manual payment verification 
 assert.match(adminOrders, /update_order_delivery/i, "Delivery updates must use the guarded database RPC.");
 const deliveredOrderDeletion = read("supabase/migrations/20261203103931_allow_admin_delete_delivered_orders_with_loyalty_audit.sql");
 assert.match(adminOrders, /if \(!deletablePending && !deletableCancelled && !deletableDelivered\)/i, "Order deletion must be limited to eligible pending, cancelled, and delivered orders.");
-assert.match(adminOrders, /order\.order_status === "delivered"/i, "The admin UI must expose deletion for delivered orders without a time limit.");
 assert.doesNotMatch(adminOrders, /isRecentlyDelivered|RECENT_DELIVERY_DELETE_WINDOW_MS|Delivered \\(7 days\\)/i, "Delivered-order deletion must not retain the obsolete seven-day restriction.");
 assert.match(adminOrders, /Only an administrator can permanently delete orders/i, "Permanent order deletion must remain admin-only.");
 assert.match(deliveredOrderDeletion, /v_order\.order_status = 'delivered'[\s\S]*?delete from public\.loyalty_points_ledger where order_id = p_order_id/i, "Admin deletion must remove order-linked loyalty ledger entries.");
@@ -159,7 +155,6 @@ assert.match(deliveredOrderDeletion, /if v_order\.order_status = 'pending_paymen
 assert.match(deliveredOrderDeletion, /delete from public\.order_items[\s\S]*?delete from public\.orders/i, "Order deletion must remove order items before deleting the order.");
 assert.match(adminOrders, /Only an administrator can permanently delete orders/i, "Permanent order deletion must remain admin-only.");
 assert.match(adminOrders, /"cancelled"/i, "Order management must expose a cancelled-orders filter so eligible cancelled orders remain reachable.");
-assert.match(adminOrders, /order\.order_status === "pending_payment" && order\.payment_status === "pending" && order\.payment_provider !== "razorpay"/i, "Admins must see the delete action for eligible unpaid pending non-Razorpay orders.");
 assert.match(adminOrderDeletionMigration, /if v_order\.order_status = 'pending_payment' then[\s\S]*?set stock = stock \+ v_item\.quantity[\s\S]*?usage_count = greatest\(0, usage_count - 1\)/i, "Deleting an unpaid pending order must restore reserved stock and coupon usage transactionally.");
 assert.match(dashboard, /\.eq\("payment_status", "paid"\)/i, "Revenue metrics must be based on paid orders only.");
 assert.match(dashboard, /row\.payment_provider === "cod" \? row\.cod_collected_at : row\.payment_verified_at/i, "Revenue must use actual COD collection or payment verification timestamps.");
@@ -176,3 +171,10 @@ assert.match(razorpayWebhook, /rpc\("verify_razorpay_order_payment"/i, "Webhook 
 assert.match(razorpayWebhook, /finalizeError[\s\S]*?status: 500/i, "Webhook must request a retry if payment finalization fails.");
 
 console.log("Timora database migration contract checks passed.");
+
+assert.match(productsAdmin, /if \(role !== "admin"\)[\s\S]*?Only an administrator can archive products/i, "Only admins may archive via the archive action.");
+assert.match(productsAdmin, /from\("products"\)\.update\(\{is_active:false,updated_at:[\s\S]*?\.select\("id"\)\.single\(\)/i, "Archive must confirm a database row was updated.");
+assert.doesNotMatch(productsAdmin, /\.from\("products"\)\s*\.delete\(/i, "Product history must be preserved.");
+assert.doesNotMatch(adminOrders, /onClick=\{\(\) => void (deleteOrder|reopenDeliveredOrder)\(/i, "Unsupported destructive actions must not be exposed.");
+assert.match(checkoutPage, /get_checkout_availability/i, "Checkout must query the operational switch.");
+assert.match(checkoutPage, /checkoutAvailable !== true[\s\S]*?setSubmitError/i, "Checkout must fail closed.");

@@ -50,7 +50,7 @@ function toProduct(row: DatabaseProduct): Product {
   const price = Number(row.price)
   const mrp = row.compare_at_price == null ? price : Number(row.compare_at_price)
   const stockCount = Number(row.stock)
-  const image = row.image_url || row.images?.[0] || "/timora/watch.png"
+  const image = row.image_url || row.images?.[0] || "/placeholder.svg"
   const stock: StockState = stockCount <= 0 ? "out_of_stock" : stockCount <= 5 ? "low_stock" : "in_stock"
   const explicitlyOnSale = Array.isArray(row.tags) && row.tags.some((tag) => typeof tag === "string" && tag.trim().toLowerCase() === "sale")
   const badges: ProductBadge[] = explicitlyOnSale && Number.isFinite(price) && price >= 0 && Number.isFinite(mrp) && mrp > price ? ["SALE"] : []
@@ -75,7 +75,7 @@ function toProduct(row: DatabaseProduct): Product {
     stockCount,
     deliveryBy: "Check delivery at checkout",
     freeDelivery: false,
-    returnDays: 7,
+    returnDays: 0,
     colors: [],
     highlights: [],
     specs: [],
@@ -260,7 +260,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           <span aria-current="page" className="font-medium text-foreground">{heading}</span>
         </nav>
 
-        <section className="relative mb-6 overflow-hidden rounded-2xl border border-[#d4af37]/20 bg-[#10100e] px-5 py-7 sm:mb-8 sm:px-8 sm:py-10 lg:px-11">
+        <section className="relative mb-6 overflow-hidden rounded-2xl border border-[#d4af37]/20 bg-[#10100e] px-4 py-5 sm:mb-6 sm:px-6 sm:py-6 lg:px-8">
           <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-24 size-64 rounded-full bg-[#d4af37]/10 blur-3xl sm:size-80" />
           <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-[22%] h-px w-2/5 bg-gradient-to-r from-transparent via-[#d4af37]/60 to-transparent" />
           <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-end">
@@ -336,7 +336,8 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
         {dealsOnly ? <AdPlacement placement="deals_banner" className="mb-6" /> : categorySlug && !query ? <AdPlacement placement="category_banner" className="mb-6" /> : null}
 
-        <section aria-label="Filter and sort products" className="mb-6 overflow-hidden rounded-2xl border border-border bg-card">
+        <details open={activeFilterCount>0 || sort!=="newest"} aria-label="Filter and sort products" className="group mb-6 overflow-hidden rounded-2xl border border-border bg-card">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold sm:px-5"><span className="flex items-center gap-2"><SlidersHorizontal className="size-4 text-primary" aria-hidden="true"/> Filters & sort {activeFilterCount>0 && <span className="text-xs text-primary">({activeFilterCount})</span>}</span><ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden="true"/></summary>
           <div className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div className="flex items-center gap-3">
               <div className="grid size-10 place-items-center rounded-xl border border-[#d4af37]/20 bg-[#d4af37]/[0.08] text-primary"><SlidersHorizontal className="size-5" aria-hidden="true" /></div>
@@ -383,7 +384,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               <Link href={clearUrl} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-4 text-sm font-medium transition hover:border-[#d4af37]/50 hover:bg-accent">Reset</Link>
             </div>
           </form>
-        </section>
+        </details>
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -396,7 +397,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         <ProductCompareTray products={sortedProducts} />
 
         {sortedProducts.length > 0 ? (
-          <section aria-label="Products" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5 xl:grid-cols-5">
+          <section aria-label="Products" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
             {sortedProducts.map((product) => <ProductCard key={product.id} product={product} />)}
           </section>
         ) : (

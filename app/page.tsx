@@ -2,6 +2,8 @@
 
 import Link from "next/link"
 import { SmartImage } from "@/components/store/smart-image"
+import { ProductCard } from "@/components/store/product-card"
+import type { Product } from "@/lib/data"
 import { AdPlacement } from "@/components/store/ad-placement"
 import { SearchBar } from "@/components/store/search-bar"
 import { MobileBottomNav } from "@/components/store/mobile-bottom-nav"
@@ -53,16 +55,21 @@ type FeaturedProduct = {
   badge: string
   image: string
   tags?: string[]
-  tone: string
+  description: string
+  images: string[]
 }
 
 
-const formatPrice = (price: number) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(price)
+function toStoreProduct(row: FeaturedProduct): Product {
+  const stockCount = Math.max(0,row.stock)
+  return {id:row.id,slug:row.slug,name:row.name,brand:"Timora",category:row.category,
+    categorySlug:row.category.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),
+    price:row.price,mrp:row.oldPrice??row.price,rating:0,reviewCount:0,image:row.image,images:row.images,
+    badges:row.oldPrice!==null?["SALE"]:[],tags:row.tags,verified:false,
+    stock:stockCount===0?"out_of_stock":stockCount<=5?"low_stock":"in_stock",stockCount,
+    deliveryBy:"Check delivery at checkout",freeDelivery:false,returnDays:0,colors:[],highlights:[],specs:[],box:[],
+    warranty:"See product details",description:row.description,reviews:[]}
+}
 
 export default function HomePage() {
   const router = useRouter()
@@ -74,7 +81,7 @@ export default function HomePage() {
   const [user, setUser] = useState<User | null>(null)
   const [authChecked, setAuthChecked] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
-  const { wishlist, toggleWishlist, count } = useCart()
+  const { wishlist, count } = useCart()
   const { t } = useLanguage()
 
   useEffect(() => {
@@ -113,14 +120,14 @@ export default function HomePage() {
       try {
         const supabase = createClient()
         const { data, error } = await supabase.from("products")
-          .select("id,name,slug,category,price,compare_at_price,image_url,images,tags,stock,created_at,is_active")
+          .select("id,name,slug,category,description,price,compare_at_price,image_url,images,tags,stock,created_at,is_active")
           .eq("is_active", true)
           .order("created_at", { ascending: false })
           .limit(8)
         if (error) throw error
         if (!active) return
         if (data?.length) {
-          setFeaturedProducts(data.map((row, index) => {
+          setFeaturedProducts(data.map((row) => {
             const price = Number(row.price)
             const compareAt = row.compare_at_price == null ? price : Number(row.compare_at_price)
             const explicitlyOnSale = Array.isArray(row.tags) && row.tags.some((tag: unknown) => typeof tag === "string" && tag.trim().toLowerCase() === "sale")
@@ -135,8 +142,9 @@ export default function HomePage() {
               oldPrice: validSale ? compareAt : null,
               badge: validSale ? "SALE" : "CURATED",
               tags: Array.isArray(row.tags) ? row.tags.filter((tag: unknown): tag is string => typeof tag === "string") : [],
-              image: row.image_url || row.images?.[0] || "/timora/watch.png",
-              tone: ["bg-[#e8e1d6]", "bg-[#e7e5df]", "bg-[#e9e1d6]", "bg-[#e6e3dc]"][index % 4],
+              image: row.image_url || row.images?.[0] || "/placeholder.svg",
+              description: row.description || "",
+              images: Array.from(new Set([row.image_url, ...(row.images ?? [])].filter((value): value is string => typeof value === "string" && Boolean(value.trim())))),
             }
           }))
           setCatalogueState("ready")
@@ -311,14 +319,14 @@ export default function HomePage() {
       {/* Editorial hero — asymmetric, image-led and responsive */}
       <section className="relative isolate overflow-hidden border-b border-white/[0.08] bg-[#0b0b0a]">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_76%_32%,rgba(201,169,110,0.16),transparent_36%),linear-gradient(115deg,transparent_42%,rgba(201,169,110,0.035)_100%)]" />
-        <div className="relative mx-auto grid max-w-[1600px] items-center gap-10 px-5 pb-16 pt-12 sm:px-8 sm:pb-20 sm:pt-16 lg:min-h-[690px] lg:grid-cols-[0.92fr_1.08fr] lg:gap-8 lg:px-12 lg:py-20 xl:px-16">
+        <div className="relative mx-auto grid max-w-[1600px] items-center gap-10 px-5 pb-8 pt-8 sm:px-8 sm:pb-12 sm:pt-10 lg:min-h-[510px] lg:grid-cols-[0.92fr_1.08fr] lg:gap-8 lg:px-12 lg:py-12 xl:px-16">
           <div className="relative z-10 max-w-2xl home-reveal lg:py-8">
             <div className="mb-7 inline-flex items-center gap-2 border-y border-[#c9a96e]/35 py-2.5 pr-4 text-[9px] font-medium uppercase tracking-[0.24em] text-[#d9bd8c] sm:text-[10px]">
               <Sparkles size={13} />
               A considered way to live
             </div>
 
-            <h1 className="max-w-[760px] font-serif text-[clamp(3.5rem,8vw,7.8rem)] font-normal leading-[0.88] tracking-[-0.065em]">
+            <h1 className="max-w-[760px] font-serif text-[clamp(2.8rem,6vw,5.8rem)] font-normal leading-[0.88] tracking-[-0.065em]">
               The art of
               <br />
               <span className="ml-[0.12em] italic text-[#d6b77e]">being</span>
@@ -348,7 +356,7 @@ export default function HomePage() {
               </Link>
             </div>
 
-            <div className="mt-12 flex max-w-lg items-center gap-5 border-t border-white/10 pt-5 sm:mt-16 sm:gap-8">
+            <div className="mt-8 hidden max-w-lg sm:flex items-center gap-5 border-t border-white/10 pt-5 sm:mt-10 sm:gap-8">
               <div><p className="font-serif text-2xl italic text-[#d6b77e]">01</p><p className="mt-1 text-[9px] uppercase tracking-[0.16em] text-white/45">Thoughtful</p></div>
               <span className="h-9 w-px bg-white/10" />
               <div><p className="font-serif text-2xl italic text-[#d6b77e]">02</p><p className="mt-1 text-[9px] uppercase tracking-[0.16em] text-white/45">Timeless</p></div>
@@ -403,12 +411,12 @@ export default function HomePage() {
 
       {/* Category strip */}
       <section className="home-reveal border-y border-white/10 bg-[#10100e]">
-        <div className="mx-auto grid max-w-[1440px] grid-cols-2 sm:grid-cols-3 xl:grid-cols-5">
+        <div className="mx-auto grid max-w-[1440px] grid-cols-2 sm:grid-cols-3 xl:grid-cols-6">
           {categories.map(({ name, detail, icon: Icon, href }, index) => (
             <Link
               href={href}
               key={name}
-              className={`group flex min-h-28 items-center gap-3 px-4 py-5 transition hover:bg-white/[0.035] sm:min-h-32 sm:gap-4 sm:px-6 lg:px-9 ${
+              className={`group flex min-h-20 items-center gap-3 px-4 py-3 transition hover:bg-white/[0.035] sm:min-h-24 sm:gap-4 sm:px-6 lg:px-9 ${
                 index % 2 === 0 ? "border-r border-white/10" : ""
               } ${index < 2 ? "border-b border-white/10 sm:border-b-0" : ""} ${
                 index === 1 ? "sm:border-r" : ""
@@ -434,14 +442,14 @@ export default function HomePage() {
       <AdPlacement placement="homepage_secondary" className="pb-4" />
 
       {/* Featured products */}
-      <section id="featured-products" className="home-reveal scroll-mt-6 mx-auto max-w-[1440px] px-5 py-16 sm:px-8 sm:py-20 lg:px-12 lg:py-24">
+      <section id="featured-products" className="home-reveal scroll-mt-6 mx-auto max-w-[1440px] px-4 py-10 sm:px-8 sm:py-14 lg:px-12 lg:py-16">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
           <div>
             <p className="text-[10px] uppercase tracking-[0.25em] text-[#d8bc88]">
               Carefully considered
             </p>
             <h2 className="mt-3 text-3xl font-light tracking-[-0.04em] sm:text-4xl lg:text-5xl">
-              The <span className="font-medium">edit.</span>
+              Shop <span className="font-medium text-[#d8bc88]">new arrivals.</span>
             </h2>
             <p className="mt-3 max-w-md text-xs leading-6 text-white/45 sm:text-sm">
               A selection of standout pieces chosen for their style, simplicity
@@ -458,7 +466,7 @@ export default function HomePage() {
         </div>
 
         <div className="mt-7 flex gap-2 overflow-x-auto pb-2">
-          {["All", "Watches", "Headphones", "Accessories", "Attar"].map((category) => (
+          {["All", ...Array.from(new Set(featuredProducts.map(product=>product.category.trim()).filter(Boolean)))].map((category) => (
             <button
               key={category}
               type="button"
@@ -478,84 +486,12 @@ export default function HomePage() {
         <AdPlacement placement="featured_product" className="mt-6" />
 
         {catalogueState === "loading" && <div role="status" className="mt-5"><p className="sr-only">Loading featured products</p><div aria-hidden="true" className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">{Array.from({length:4},(_,index)=><div key={index} className="animate-pulse space-y-3 motion-reduce:animate-none"><div className="aspect-[4/4.8] rounded-xl bg-white/[0.06]"/><div className="h-3 w-3/4 rounded bg-white/10"/><div className="h-3 w-1/3 rounded bg-white/10"/></div>)}</div></div>}
-        {catalogueState === "ready" && <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 lg:grid-cols-4 lg:gap-x-6">
-          {filteredProducts.map((product) => (
-            <article key={product.id} className="timora-product-card group min-w-0 overflow-hidden rounded-xl border border-transparent transition-all duration-300 hover:-translate-y-0.5 hover:border-[#d4af37]/45 hover:shadow-lg hover:shadow-[#d4af37]/[0.08]">
-              <div className={`relative aspect-[4/4.8] overflow-hidden rounded-xl ${product.tone}`}>
-                <Link href={`/product/${product.slug}`} className="block h-full w-full">
-                  <SmartImage
-                    src={product.image}
-                    alt={product.name}
-                    fill
-                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                    className="object-cover transition duration-700 group-hover:scale-105"
-                  />
-                </Link>
-
-                <span className={`absolute left-2 top-2 rounded-full px-2 py-1.5 text-[8px] font-semibold tracking-[0.09em] sm:left-3 sm:top-3 sm:px-2.5 sm:text-[9px] ${product.stock <= 0 ? "bg-[#242018]/95 text-white" : "bg-[#f4eee3]/95 text-[#242018]"}`}>
-                  {product.stock <= 0 ? "SOLD OUT" : product.badge}
-                </span>
-                {product.tags?.slice(0, 2).map((tag, index) => (
-                  <span key={tag} className={`absolute left-2 rounded-full border border-[#c9a96e]/45 bg-[#0b0b0a]/90 px-2 py-1 text-[8px] font-semibold uppercase tracking-wide text-[#e5cb91] sm:left-3 sm:text-[9px] ${index === 0 ? "top-11 sm:top-12" : "top-[4.6rem] sm:top-[4.9rem]"}`}>
-                    {tag}
-                  </span>
-                ))}
-
-                <button
-                  type="button"
-                  aria-label={
-                    wishlist.includes(product.id)
-                      ? `Remove ${product.name} from wishlist`
-                      : `Add ${product.name} to wishlist`
-                  }
-                  aria-pressed={wishlist.includes(product.id)}
-                  onClick={() => toggleWishlist(product.id)}
-                  className="absolute right-2 top-2 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#191713] shadow-sm transition hover:bg-white sm:right-3 sm:top-3"
-                >
-                  <Heart
-                    size={17}
-                    fill={wishlist.includes(product.id) ? "#b45353" : "none"}
-                    className={wishlist.includes(product.id) ? "text-[#b45353]" : ""}
-                  />
-                </button>
-
-                <Link
-                  href={`/product/${product.slug}`}
-                  className="absolute bottom-3 left-3 right-3 flex min-h-10 items-center justify-center gap-2 rounded-full bg-[#f6f1e8]/95 px-2 text-[9px] font-semibold uppercase tracking-[0.1em] text-[#18150f] opacity-100 transition hover:bg-white sm:bottom-4 sm:left-4 sm:right-4 sm:text-[10px] lg:translate-y-3 lg:opacity-0 lg:group-hover:translate-y-0 lg:group-hover:opacity-100 lg:group-focus-within:translate-y-0 lg:group-focus-within:opacity-100"
-                >
-                  Discover item <ArrowUpRight size={13} />
-                </Link>
-              </div>
-
-              <div className="mt-4">
-                <p className="text-[9px] uppercase tracking-[0.16em] text-white/40 sm:text-[10px]">
-                  {product.category}
-                </p>
-                <Link href={`/product/${product.slug}`}>
-                  <h3 className="mt-1.5 text-xs font-medium leading-5 transition hover:text-[#dfc797] sm:text-sm">
-                    {product.name}
-                  </h3>
-                </Link>
-                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-xs font-semibold sm:text-sm">
-                    {formatPrice(product.price)}
-                  </span>
-                  {product.oldPrice && (
-                    <span className="text-[10px] text-white/55 line-through sm:text-xs">
-                      {formatPrice(product.oldPrice)}
-                    </span>
-                  )}
-                </div>
-                <p className={`mt-2 text-[10px] sm:text-xs ${product.stock <= 0 ? "text-red-300/80" : product.stock <= 5 ? "text-amber-200/80" : "text-white/55"}`}>
-                  {product.stock <= 0 ? "Currently unavailable" : product.stock <= 5 ? `Only ${product.stock} left in stock` : "In stock"}
-                </p>
-              </div>
-            </article>
-          ))}
+        {catalogueState === "ready" && <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
+          {filteredProducts.map(product => <ProductCard key={product.id} product={toStoreProduct(product)} />)}
         </div>}
 
         {catalogueState === "error" && <div role="alert" className="mt-5 rounded-2xl border border-amber-300/25 bg-amber-300/[0.04] p-6 text-center"><p className="font-medium text-[#f5f1e8]">The catalogue is temporarily unavailable.</p><p className="mt-2 text-sm text-white/65">Please try again. Your saved shopping bag is not affected.</p><button type="button" onClick={()=>setCatalogueAttempt(v=>v+1)} className="mt-4 min-h-11 rounded-lg bg-[#c9a96e] px-5 text-sm font-semibold text-[#17130c]">Try again</button></div>}
-        {catalogueState === "empty" && <p role="status" className="mt-5 rounded-2xl border border-white/15 p-8 text-center text-sm text-white/70">No live products are available right now. Please check back soon.</p>}
+        {catalogueState === "empty" && <p role="status" className="mt-5 rounded-2xl border border-white/15 p-8 text-center text-sm text-white/70">Our collection is being refreshed. Browse the categories or check back for new arrivals.</p>}
         {catalogueState === "ready" && filteredProducts.length === 0 && (
           <div className="rounded-2xl border border-white/10 py-16 text-center">
             <Search className="mx-auto text-white/30" size={28} />
@@ -599,27 +535,7 @@ export default function HomePage() {
                 </Link>
               </div>
               <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-                {collectionProducts.map((product) => (
-                  <article key={product.id} className="timora-product-card group min-w-0 overflow-hidden rounded-xl border border-transparent transition-all duration-300 hover:-translate-y-0.5 hover:border-[#d4af37]/45 hover:shadow-lg hover:shadow-[#d4af37]/[0.08]">
-                    <div className="relative aspect-[4/4.8] overflow-hidden rounded-xl bg-[#e8e1d6]">
-                      <Link href={`/product/${product.slug}`} className="block size-full">
-                        <SmartImage src={product.image} alt={product.name} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className="object-cover transition duration-700 group-hover:scale-105" />
-                      </Link>
-                      <span className="absolute left-2 top-2 rounded-full border border-[#c9a96e]/45 bg-[#0b0b0a]/90 px-2 py-1 text-[8px] font-semibold uppercase tracking-wide text-[#e5cb91] sm:left-3 sm:top-3 sm:text-[9px]">
-                        {collection.title === "Best sellers" ? "BEST SELLER" : "TRENDING"}
-                      </span>
-                      <button type="button" onClick={() => toggleWishlist(product.id)} aria-label={wishlist.includes(product.id) ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`} aria-pressed={wishlist.includes(product.id)} className="absolute right-2 top-2 grid size-9 place-items-center rounded-full bg-white/90 text-[#191713] transition hover:bg-white sm:right-3 sm:top-3">
-                        <Heart size={17} fill={wishlist.includes(product.id) ? "#b45353" : "none"} className={wishlist.includes(product.id) ? "text-[#b45353]" : ""} />
-                      </button>
-                    </div>
-                    <div className="mt-3">
-                      <p className="text-[9px] uppercase tracking-[0.16em] text-white/40 sm:text-[10px]">{product.category}</p>
-                      <Link href={`/product/${product.slug}`}><h3 className="mt-1.5 line-clamp-2 text-xs font-medium leading-5 transition hover:text-[#dfc797] sm:text-sm">{product.name}</h3></Link>
-                      <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs font-semibold sm:text-sm">{formatPrice(product.price)}</span>{product.oldPrice && <span className="text-[10px] text-white/55 line-through sm:text-xs">{formatPrice(product.oldPrice)}</span>}</div>
-                      <p className={`mt-2 text-[10px] sm:text-xs ${product.stock <= 0 ? "text-red-300/80" : product.stock <= 5 ? "text-amber-200/80" : "text-white/55"}`}>{product.stock <= 0 ? "Currently unavailable" : product.stock <= 5 ? `Only ${product.stock} left in stock` : "In stock"}</p>
-                    </div>
-                  </article>
-                ))}
+                {collectionProducts.map(product => <ProductCard key={product.id} product={toStoreProduct(product)} />)}
               </div>
             </div>
           </section>

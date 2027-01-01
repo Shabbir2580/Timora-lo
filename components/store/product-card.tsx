@@ -45,19 +45,10 @@ export function ProductCard({ product }: { product: Product }) {
   return (
     <>
     <article
-      className="timora-product-card group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[#d4af37]/45 hover:shadow-lg hover:shadow-[#d4af37]/[0.08] focus-within:border-[#f5d76e]/70"
-      onPointerMove={(event) => {
-        if (event.pointerType !== "mouse") return
-        const rect = event.currentTarget.getBoundingClientRect()
-        event.currentTarget.style.setProperty("--spotlight-x", `${event.clientX - rect.left}px`)
-        event.currentTarget.style.setProperty("--spotlight-y", `${event.clientY - rect.top}px`)
-      }}
-      onPointerLeave={(event) => {
-        event.currentTarget.style.removeProperty("--spotlight-x")
-        event.currentTarget.style.removeProperty("--spotlight-y")
-      }}
+      className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#151512] text-white shadow-sm transition-colors hover:border-[#d4af37]/45 focus-within:border-[#d4af37]/65"
+
     >
-      <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-secondary via-secondary to-background sm:aspect-[4/4.4]">
+      <div className="relative aspect-[4/4.25] overflow-hidden bg-[#eeebe5]">
         <Link href={`/product/${product.slug}`} className="relative block size-full" aria-label={`View ${product.name}`}>
           <SmartImage
             src={product.image || "/placeholder.svg"}
@@ -65,14 +56,14 @@ export function ProductCard({ product }: { product: Product }) {
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             className={cn(
-              "object-contain p-2.5 transition-transform duration-500 group-hover:scale-[1.04] sm:p-5",
+              "object-contain p-2 transition-transform duration-300 motion-reduce:transition-none motion-safe:group-hover:scale-[1.03] sm:p-3",
               outOfStock && "opacity-60",
             )}
           />
         </Link>
 
         <div className="absolute left-2 top-2 flex flex-col gap-1">
-          {product.badges.slice(0, 1).map((badge) => (
+          {product.badges.filter(badge=>badge!=="SALE" || discountPercent===0).slice(0, 1).map((badge) => (
             <ProductBadgePill key={badge} badge={badge} />
           ))}
           {discountPercent > 0 && (
@@ -80,7 +71,7 @@ export function ProductCard({ product }: { product: Product }) {
               {discountPercent}% off
             </span>
           )}
-          {(product.tags ?? []).filter((tag) => tag.trim().toLowerCase() !== "sale").slice(0, 2).map((tag) => (
+          {(product.tags ?? []).filter((tag) => tag.trim().toLowerCase() !== "sale").slice(0, 1).map((tag) => (
             <span key={tag} className="max-w-24 truncate rounded border border-[#d4af37]/35 bg-[#0b0b0a]/95 px-1.5 py-1 text-[8px] font-semibold uppercase tracking-wide text-[#f5d76e] shadow-sm sm:max-w-28 sm:px-2 sm:text-[9px]" title={tag}>
               {tag}
             </span>
@@ -103,7 +94,7 @@ export function ProductCard({ product }: { product: Product }) {
           disabled={isPreview}
           aria-label={isPreview ? `${product.name} is a preview item` : wished ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
           aria-pressed={wished}
-          className="absolute right-2 top-2 grid size-9 place-items-center rounded-full border border-border/80 bg-background/90 text-foreground shadow-sm backdrop-blur transition-all hover:border-[#d4af37]/50 hover:text-[#d4af37] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+          className="absolute right-2 top-2 grid size-10 place-items-center rounded-full border border-border/80 bg-white/95 text-[#27221b] shadow-sm backdrop-blur transition-all hover:border-[#d4af37]/50 hover:text-[#d4af37] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Heart className={cn("size-4", wished && "fill-sale text-sale")} aria-hidden />
         </button>
@@ -114,51 +105,25 @@ export function ProductCard({ product }: { product: Product }) {
           onClick={() => setQuickViewOpen(true)}
           aria-label={`Quick view: ${product.name}`}
           aria-haspopup="dialog"
-          className="absolute bottom-2 left-2 right-2 inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-[#d4af37]/50 bg-[#0b0b0a]/90 px-2 text-[10px] font-semibold text-[#f5d76e] shadow-lg backdrop-blur transition hover:bg-[#d4af37] hover:text-[#17130c] sm:min-h-10 sm:gap-2 sm:px-3 sm:text-xs [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+          className="absolute bottom-2 left-2 right-2 inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-[#d4af37]/50 bg-[#0b0b0a]/90 px-2 text-[10px] font-semibold text-[#f5d76e] shadow-lg backdrop-blur transition hover:bg-[#d4af37] hover:text-[#17130c] sm:min-h-10 sm:gap-2 sm:px-3 sm:text-xs [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
         >
           <Eye className="size-3.5" aria-hidden /> {t("Quick view")}
         </button>
       </div>
 
-      <div className="flex flex-1 flex-col gap-1.5 p-3 sm:p-3.5">
+      <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
         <Link href={`/product/${product.slug}`} className="flex flex-1 flex-col gap-1.5 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground sm:text-[11px]">
+          <span className="truncate text-[10px] font-medium uppercase tracking-wider text-white/55 sm:text-[11px]">
             {product.category || product.brand}
           </span>
-          <h3 className="line-clamp-2 text-sm font-medium leading-snug text-foreground">
+          <h3 className="line-clamp-2 min-h-[2.5em] text-sm font-medium leading-snug text-white sm:text-base">
             {product.name}
           </h3>
-          <Rating value={product.rating} count={product.reviewCount} />
+          {product.reviewCount > 0 && <Rating value={product.rating} count={product.reviewCount} />}
           <Price price={product.price} mrp={product.mrp} sale={explicitlyOnSale} className="mt-0.5" />
         </Link>
 
-        {product.stock === "low_stock" && (
-          <p className="text-xs font-medium text-warning-foreground">
-            Only {product.stockCount} left
-          </p>
-        )}
-
-        <div className="mt-1 space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
-          {isPreview ? (
-            <p className="flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
-              Preview listing — not available to order
-            </p>
-          ) : !outOfStock ? (
-            <p className="flex items-center gap-1.5">
-              <Truck className="size-3.5 text-success" aria-hidden />
-              Delivery details at checkout
-              {product.freeDelivery && <span className="text-success">· Listed free</span>}
-            </p>
-          ) : (
-            <p className="flex items-center gap-1.5 text-muted-foreground">
-              <Truck className="size-3.5" aria-hidden />
-              Currently unavailable
-            </p>
-          )}
-          <p className="truncate">
-            {product.stock === "low_stock" ? "Limited listed stock" : outOfStock ? "Unavailable" : "Availability listed"}
-          </p>
-        </div>
+        <p className={cn("mt-0.5 flex items-center gap-1.5 text-xs",isPreview||outOfStock?"text-white/55":product.stock==="low_stock"?"text-amber-200":"text-emerald-200")}><span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full",isPreview||outOfStock?"bg-white/35":product.stock==="low_stock"?"bg-amber-300":"bg-emerald-400")}/>{isPreview?t("Preview only"):outOfStock?t("Currently unavailable"):product.stock==="low_stock"?`${t("Only")} ${product.stockCount} ${t("left")}`:t("In stock")}</p>
 
         <button
           type="button"
@@ -166,10 +131,10 @@ export function ProductCard({ product }: { product: Product }) {
           disabled={!hydrated || outOfStock || isPreview || atLimit}
           aria-live="polite"
           className={cn(
-            "timora-gold-cta mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
+            "mt-auto inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
             added
-              ? "border border-success/40 bg-success/10 text-foreground"
-              : "bg-primary text-primary-foreground hover:opacity-90",
+              ? "border border-[#c9a96e]/40 bg-[#c9a96e]/10 text-[#e5cb91]"
+              : "bg-[#d6b77e] text-[#17130c] hover:bg-[#e5cb91]",
           )}
         >
           {isPreview ? (
