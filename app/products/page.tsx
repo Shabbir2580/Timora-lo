@@ -1,3 +1,4 @@
+import { MobileBottomNav } from "@/components/store/mobile-bottom-nav"
 import Link from "next/link"
 import { ArrowDownUp, ArrowRight, Check, ChevronRight, Search, ShoppingBag, SlidersHorizontal, Sparkles, Tag } from "lucide-react"
 import {
@@ -246,7 +247,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const clearUrl = buildProductsUrl({ q: params.q?.trim() || undefined })
 
   return (
-    <main className="min-h-screen bg-background text-foreground">
+    <main className="pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0 min-h-screen bg-background text-foreground">
       <div className="mx-auto max-w-[1440px] px-3 py-5 sm:px-6 sm:py-8 lg:px-8">
         <nav aria-label="Breadcrumb" className="mb-5 flex items-center gap-2 text-xs text-muted-foreground sm:text-sm">
           <Link href="/" className="transition-colors hover:text-foreground">Home</Link>
@@ -410,6 +411,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           </section>
         )}
       </div>
+    <MobileBottomNav />
     </main>
   )
 }

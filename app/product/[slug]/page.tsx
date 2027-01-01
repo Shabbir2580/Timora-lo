@@ -1,3 +1,4 @@
+import { MobileBottomNav } from "@/components/store/mobile-bottom-nav"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft, ShieldCheck, Truck } from "lucide-react"
@@ -211,7 +212,7 @@ export default async function ProductDetailPage({
   const relatedProducts = relatedRows.map(toProduct)
 
   return (
-    <main className="min-h-screen bg-[#0b0b0a] text-[#f5f1e8]">
+    <main className="pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0 min-h-screen bg-[#0b0b0a] text-[#f5f1e8]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -368,6 +369,7 @@ export default async function ProductDetailPage({
           productName={product.name}
         />
       </div>
+    <MobileBottomNav />
     </main>
   )
 }

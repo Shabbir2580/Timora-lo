@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { products as sampleProducts } from "@/lib/data"
 import { lookupIndianPin, validateCityAndState } from "@/lib/indian-pin"
+import { availablePaymentProviders } from "@/lib/payment-availability"
 
 export const runtime = "nodejs"
 
@@ -28,6 +29,7 @@ function errorResponse(message: string, status = 400) {
 function readableRpcError(message: string): string {
   const text = message.toLowerCase()
   if (text.includes("checkout is not yet enabled")) return "Online ordering is temporarily unavailable. Please check back soon."
+  if (text.includes("payment method is not currently available")) return "This payment method is currently unavailable. Please choose another option."
   if (text.includes("insufficient stock")) return "Stock changed while you were checking out. Please review the quantity and try again."
   if (text.includes("product options are not configured")) return "This product's selected option is not configured for live ordering. Remove it from your cart and add the live catalogue product again."
   if (text.includes("no longer available") || text.includes("not configured for live ordering")) return "One of the products is not available for live ordering. Please remove it and add the currently listed product again."
@@ -79,12 +81,16 @@ export async function POST(request: Request) {
       return errorResponse("Please select a valid payment method.")
     }
 
+    const [availability,methods] = await Promise.all([supabase.rpc("get_checkout_availability"),supabase.rpc("get_enabled_payment_methods")])
+    if (availability.error || methods.error || availability.data !== true) return errorResponse("Online ordering is temporarily unavailable.",503)
+    if (!availablePaymentProviders(methods.data).includes(paymentProvider)) return errorResponse("This payment method is currently unavailable. Please select another option.",503)
+
     const razorpayKeyId = process.env.RAZORPAY_KEY_ID
     const razorpayKeySecret = process.env.RAZORPAY_KEY_SECRET
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
     const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY
     if (paymentProvider === "razorpay" && (!razorpayKeyId || !razorpayKeySecret || !supabaseUrl || !supabaseServiceKey)) {
-      return errorResponse("Razorpay is not fully configured yet. Add the Razorpay keys and server-only Supabase service key to the server environment.", 503)
+      return errorResponse("Online payment is temporarily unavailable. Please choose another enabled payment method.", 503)
     }
 
     const grouped = new Map<string, RequestItem>()

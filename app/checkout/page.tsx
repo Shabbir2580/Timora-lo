@@ -26,6 +26,7 @@ import {
 import { useCart, type CartLine } from "@/lib/cart-context"
 import { createClient } from "@/lib/supabase/client"
 import { useLanguage } from "@/lib/language-context"
+import { useCheckoutStatus } from "@/lib/use-checkout-status"
 
 type PaymentMethod = "upi" | "whatsapp" | "cod" | "razorpay"
 
@@ -149,8 +150,10 @@ export default function CheckoutPage() {
   const { lines, count, subtotal, clearCart, hydrated } = useCart()
   const supabase = useMemo(() => createClient(), [])
   const { t } = useLanguage()
-  const [checkoutAvailable,setCheckoutAvailable] = useState<boolean | null>(null)
-  useEffect(()=>{let active=true;async function check(){try{const {data,error}=await supabase.rpc("get_checkout_availability");if(active)setCheckoutAvailable(!error&&data===true)}catch{if(active)setCheckoutAvailable(false)}}void check();return()=>{active=false}},[supabase])
+  const {status:checkoutStatus,retry:retryCheckout} = useCheckoutStatus()
+  const checkoutAvailable = checkoutStatus?.available ?? null
+  const availableMethods = checkoutStatus?.methods
+
 
   const [submitted, setSubmitted] = useState(false)
   const [submittingOrder, setSubmittingOrder] = useState(false)
@@ -166,7 +169,13 @@ export default function CheckoutPage() {
   const [couponError, setCouponError] = useState("")
   const [submittedOrderLines, setSubmittedOrderLines] = useState<CartLine[] | null>(null)
   const [paymentMethod, setPaymentMethod] =
-    useState<PaymentMethod>("upi")
+    useState<PaymentMethod>("cod")
+  const providerForMethod = (method:PaymentMethod) => method==="upi"?"upi_qr":method
+  useEffect(()=>{
+    if (!availableMethods?.length || orderId || availableMethods.includes(providerForMethod(paymentMethod))) return
+    const first = availableMethods[0]
+    setPaymentMethod(first==="upi_qr"?"upi":first)
+  },[availableMethods,orderId,paymentMethod])
 
   const [form, setForm] = useState<AddressForm>(emptyAddress)
   const [email, setEmail] = useState("")
@@ -553,6 +562,7 @@ export default function CheckoutPage() {
     event.preventDefault()
     setSubmitError("")
     if (checkoutAvailable !== true) {setSubmitError(t("Checkout is temporarily unavailable."));return}
+    if (!availableMethods?.includes(providerForMethod(paymentMethod))) {setSubmitError("That payment method is not currently available. Please select another option.");return}
 
     if (lines.length === 0) return
 
@@ -876,7 +886,7 @@ export default function CheckoutPage() {
   }
 
   if (!submittedOrderLines && checkoutAvailable !== true) {
-    return <main className="mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center px-5 py-12 text-center"><div className="mb-5 grid size-16 place-items-center rounded-2xl bg-secondary"><ShieldCheck className="size-7 text-primary" aria-hidden="true"/></div><h1 className="text-2xl font-bold">{checkoutAvailable===null?t("Checking checkout availability…"):t("Checkout is temporarily unavailable.")}</h1><p role="status" className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">{t("Your shopping bag is safe. No payment is required while ordering is paused.")}</p><Link href="/cart" className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground"><ArrowLeft className="size-4" aria-hidden="true"/>{t("Shopping bag")}</Link></main>
+    return <main className="mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center px-5 py-12 text-center"><div className="mb-5 grid size-16 place-items-center rounded-2xl bg-secondary"><ShieldCheck className="size-7 text-primary" aria-hidden="true"/></div><h1 className="text-2xl font-bold">{checkoutAvailable===null?t("Checking checkout availability…"):t("Checkout is temporarily unavailable.")}</h1><p role="status" className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">{t("Your shopping bag is safe. No payment is required while ordering is paused.")}</p><Link href="/cart" className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground"><ArrowLeft className="size-4" aria-hidden="true"/>{t("Shopping bag")}</Link>{checkoutAvailable===false && <button type="button" onClick={retryCheckout} className="mt-3 min-h-11 px-5 text-sm font-medium text-primary">Check availability again</button>}</main>
   }
 
   return (
@@ -1339,7 +1349,7 @@ export default function CheckoutPage() {
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <label
+                {(availableMethods?.includes("upi_qr") || (Boolean(orderId) && paymentMethod === "upi")) && (                <label
                   className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
                     paymentMethod === "upi"
                       ? "border-primary bg-primary/5"
@@ -1370,9 +1380,9 @@ export default function CheckoutPage() {
                       Scan the merchant QR code to pay.
                     </span>
                   </span>
-                </label>
+                </label>)} 
 
-                <label
+                {(availableMethods?.includes("razorpay") || (Boolean(orderId) && paymentMethod === "razorpay")) && (                <label
                   className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
                     paymentMethod === "razorpay"
                       ? "border-primary bg-primary/5"
@@ -1403,9 +1413,9 @@ export default function CheckoutPage() {
                       Secure checkout for UPI, cards and other enabled payment methods.
                     </span>
                   </span>
-                </label>
+                </label>)} 
 
-                <label
+                {(availableMethods?.includes("whatsapp") || (Boolean(orderId) && paymentMethod === "whatsapp")) && (                <label
                   className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
                     paymentMethod === "whatsapp"
                       ? "border-primary bg-primary/5"
@@ -1436,9 +1446,9 @@ export default function CheckoutPage() {
                       Send your order details to Timora.
                     </span>
                   </span>
-                </label>
+                </label>)} 
 
-                <label
+                {(availableMethods?.includes("cod") || (Boolean(orderId) && paymentMethod === "cod")) && (                <label
                   className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors sm:col-span-2 ${
                     paymentMethod === "cod"
                       ? "border-primary bg-primary/5"
@@ -1469,7 +1479,7 @@ export default function CheckoutPage() {
                       Request COD. Timora must approve your order before dispatch. Unreviewed requests expire after 24 hours.
                     </span>
                   </span>
-                </label>
+                </label>)} 
               </div>
               {paymentMethod === "cod" && (
                 <p className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm leading-6">
@@ -1495,7 +1505,7 @@ export default function CheckoutPage() {
 
             <button
               type="submit"
-              disabled={checkoutAvailable !== true || submittingOrder || Boolean(orderId) || (count === 0 && !submittedOrderLines)}
+              disabled={checkoutAvailable !== true || !availableMethods?.includes(providerForMethod(paymentMethod)) || submittingOrder || Boolean(orderId) || (count === 0 && !submittedOrderLines)}
               className="min-h-12 w-full rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submittingOrder

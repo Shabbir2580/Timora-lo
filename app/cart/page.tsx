@@ -1,6 +1,7 @@
 
 "use client"
 
+import { MobileBottomNav } from "@/components/store/mobile-bottom-nav"
 import Link from "next/link"
 import { SmartImage } from "@/components/store/smart-image"
 import { CartRecovery } from "@/components/store/cart-recovery"
@@ -16,9 +17,11 @@ import {
 import { maxQuantity, useCart } from "@/lib/cart-context"
 import { formatINR } from "@/lib/format"
 import { useLanguage } from "@/lib/language-context"
+import { useCheckoutStatus } from "@/lib/use-checkout-status"
 
 export default function CartPage() {
   const { t } = useLanguage()
+  const { status: checkoutStatus, retry: retryCheckout } = useCheckoutStatus()
   const {
     lines,
     subtotal,
@@ -38,7 +41,7 @@ export default function CartPage() {
   const shippingProgress = Math.min(100, (subtotal / freeShippingThreshold) * 100)
 
   return (
-    <main className="mx-auto min-h-[60vh] max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+    <main className="pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0 mx-auto min-h-[60vh] max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <div className="mb-7">
         <p className="text-sm font-semibold tracking-widest text-primary">
           YOUR BAG
@@ -319,20 +322,12 @@ export default function CartPage() {
               before an order is placed.
             </div>
 
-            <Link
-              href="/checkout"
-              className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-            >
-              {t("Proceed to checkout")}
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-
-            <p className="mt-2 text-center text-xs text-muted-foreground">
-              Available payment methods are shown at checkout.
-            </p>
+            {checkoutStatus?.available ? <Link href="/checkout" className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">{t("Proceed to checkout")}<ArrowRight className="size-4" aria-hidden="true"/></Link> : <div className="mt-5 rounded-xl border border-border bg-card p-4"><p role="status" className="text-sm font-semibold">{checkoutStatus===null?t("Checking checkout availability…"):t("Checkout is temporarily unavailable.")}</p><p className="mt-2 text-xs leading-5 text-muted-foreground">{t("Your shopping bag is safe. No payment is required while ordering is paused.")}</p>{checkoutStatus!==null && <button type="button" onClick={retryCheckout} className="mt-2 min-h-11 text-sm font-semibold text-primary">Check availability again</button>}</div>}
+            <p className="mt-2 text-center text-xs text-muted-foreground">Available payment methods are shown at checkout.</p>
           </aside>
         </div>
       )}
+    <MobileBottomNav />
     </main>
   )
 }

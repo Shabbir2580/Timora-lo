@@ -176,5 +176,12 @@ assert.match(productsAdmin, /if \(role !== "admin"\)[\s\S]*?Only an administrato
 assert.match(productsAdmin, /from\("products"\)\.update\(\{is_active:false,updated_at:[\s\S]*?\.select\("id"\)\.single\(\)/i, "Archive must confirm a database row was updated.");
 assert.doesNotMatch(productsAdmin, /\.from\("products"\)\s*\.delete\(/i, "Product history must be preserved.");
 assert.doesNotMatch(adminOrders, /onClick=\{\(\) => void (deleteOrder|reopenDeliveredOrder)\(/i, "Unsupported destructive actions must not be exposed.");
-assert.match(checkoutPage, /get_checkout_availability/i, "Checkout must query the operational switch.");
+const checkoutStatusRoute = read("app/api/checkout/status/route.ts");
+assert.match(checkoutStatusRoute, /get_checkout_availability/i, "Checkout status must query the operational switch.");
+assert.match(checkoutStatusRoute, /get_enabled_payment_methods/i, "Checkout status must query available payment methods.");
+assert.match(checkoutPage, /useCheckoutStatus/i, "Checkout must use server availability.");
+const customerReturns = read("app/returns/page.tsx");
+assert.match(customerReturns, /rpc\("create_customer_return_request"/i, "Return submissions must use item-level RPC.");
+assert.doesNotMatch(customerReturns, /from\("return_requests"\)\.insert/i, "Customers must not bypass return workflow.");
+assert.match(customerReturns, /setOrderItems\(/i, "Return item selection must be loaded.");
 assert.match(checkoutPage, /checkoutAvailable !== true[\s\S]*?setSubmitError/i, "Checkout must fail closed.");
