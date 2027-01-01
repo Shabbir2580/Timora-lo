@@ -32,6 +32,11 @@ Replay on a NEW empty database, in this order (each step is a separate transacti
 11. `supabase/bootstrap/008_finance_precision.sql`
 12. `supabase/bootstrap/009_supplier_returns.sql`
 13. `supabase/bootstrap/010_customer_returns.sql`
+14. `supabase/bootstrap/011_checkout.sql`
+15. `supabase/bootstrap/012_gateway_refunds.sql`
+16. `supabase/bootstrap/013_reviews_rewards.sql`
+17. `supabase/bootstrap/014_marketing_and_notifications.sql`
+18. `supabase/bootstrap/015_launch_safety_and_cart.sql`
 
 The store profile bootstrap replaces the malformed legacy invoice migration for clean installations. The catalogue bootstrap permits zero-stock creation and metadata changes by authorized staff only. Stock adjustments, permanent product deletion and order/payment mutations remain disabled pending FIFO, audit and checkout installation. Do not configure Vercel production keys yet.
 
@@ -72,3 +77,9 @@ Installed 29 RLS-enabled public tables and 13 remote migrations. Latest migratio
 The supplier returns bootstrap skips a malformed superseded legacy function, rejects NULL item arrays, restricts supplier returns to original supplier batches, and bounds stock audit descriptions. Tested supplier identity, stock and batch reduction, audit entries, private cost access and invalid input rejection.
 Customer returns use role-checked RPCs for item-level claims, inspection, quarantine, releases, and manual refund records. The original refund guard now includes prior refunds even after closure. Tests confirmed nonowner rejection, private notes and costs, cumulative claims, quarantine release limits, restocking, refund reference requirement and cumulative refund cap. All temporary transactions rolled back. No gateway refund execution, checkout or live payment verification performed. Manual references are operator-supplied evidence, not independently verified bank transfers. Security advisor returned no findings at this stage.
 Remaining: gateway refund reconciliation, coupons/reviews, marketing, verified checkout, real owner registration, browser/build checks and production cutover. Prepared UI and database changes remain unpublished; no new deployment triggered.
+
+
+## Launch safety and account cart recovery — 1 January 2027
+Installed checkout, coupon, fulfillment, gateway refund reconciliation, reviews/rewards, advertising, newsletter and saved cart modules. Checkout remains disabled in private.checkout_control. The final notification migration removes a duplicate order trigger. Saved cart recovery is explicitly opted into by the shopper; only product IDs and quantities are stored, accessible to the owning customer for 30 days. Current price and stock are rechecked during restore. No marketing emails are automatically sent. New product creation uses zero stock; archive replaces unsupported hard deletion. Order deletion/reopening is intentionally not exposed in the fresh installation, preserving financial records. Database role tests passed for saved-cart isolation and invalid quantities, checkout status and notification deduplication. No production credentials or payments have been verified.
+
+Launch: register the actual owner using Supabase Auth, then assign that specific verified user an administrator role through trusted SQL; configure the new project URL, publishable key and server-only secret in Vercel. Do not paste keys into GitHub or chat. Configure Razorpay test-mode keys and webhook secret, verify merchant details, test API/browser flows, and enable checkout only after tests. Use CI-only timora-release-check branch for build checks; Vercel Git deployment is disabled for that branch in vercel.json. No automatic deployment is disabled for main.

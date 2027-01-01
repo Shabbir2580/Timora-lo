@@ -25,6 +25,7 @@ import {
 } from "lucide-react"
 import { useCart, type CartLine } from "@/lib/cart-context"
 import { createClient } from "@/lib/supabase/client"
+import { useLanguage } from "@/lib/language-context"
 
 type PaymentMethod = "upi" | "whatsapp" | "cod" | "razorpay"
 
@@ -147,6 +148,9 @@ function toAddressForm(address: Address): AddressForm {
 export default function CheckoutPage() {
   const { lines, count, subtotal, clearCart, hydrated } = useCart()
   const supabase = useMemo(() => createClient(), [])
+  const { t } = useLanguage()
+  const [checkoutAvailable,setCheckoutAvailable] = useState<boolean | null>(null)
+  useEffect(()=>{let active=true;async function check(){try{const {data,error}=await supabase.rpc("get_checkout_availability");if(active)setCheckoutAvailable(!error&&data===true)}catch{if(active)setCheckoutAvailable(false)}}void check();return()=>{active=false}},[supabase])
 
   const [submitted, setSubmitted] = useState(false)
   const [submittingOrder, setSubmittingOrder] = useState(false)
@@ -548,6 +552,7 @@ export default function CheckoutPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitError("")
+    if (checkoutAvailable !== true) {setSubmitError(t("Checkout is temporarily unavailable."));return}
 
     if (lines.length === 0) return
 
@@ -868,6 +873,10 @@ export default function CheckoutPage() {
         </Link>
       </main>
     )
+  }
+
+  if (!submittedOrderLines && checkoutAvailable !== true) {
+    return <main className="mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center px-5 py-12 text-center"><div className="mb-5 grid size-16 place-items-center rounded-2xl bg-secondary"><ShieldCheck className="size-7 text-primary" aria-hidden="true"/></div><h1 className="text-2xl font-bold">{checkoutAvailable===null?t("Checking checkout availability…"):t("Checkout is temporarily unavailable.")}</h1><p role="status" className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">{t("Your shopping bag is safe. No payment is required while ordering is paused.")}</p><Link href="/cart" className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground"><ArrowLeft className="size-4" aria-hidden="true"/>{t("Shopping bag")}</Link></main>
   }
 
   return (
@@ -1486,7 +1495,7 @@ export default function CheckoutPage() {
 
             <button
               type="submit"
-              disabled={submittingOrder || Boolean(orderId) || (count === 0 && !submittedOrderLines)}
+              disabled={checkoutAvailable !== true || submittingOrder || Boolean(orderId) || (count === 0 && !submittedOrderLines)}
               className="min-h-12 w-full rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submittingOrder

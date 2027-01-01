@@ -3,6 +3,7 @@
 
 import Link from "next/link"
 import { SmartImage } from "@/components/store/smart-image"
+import { CartRecovery } from "@/components/store/cart-recovery"
 import {
   Minus,
   Plus,
@@ -65,6 +66,8 @@ export default function CartPage() {
           )}
         </div>
       </div>
+
+      <CartRecovery />
 
       {!hydrated ? (
         <p role="status" className="py-12 text-center text-sm text-muted-foreground">Loading your shopping bag…</p>

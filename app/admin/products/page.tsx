@@ -99,7 +99,7 @@ const emptyForm: ProductForm = {
   videos: "",
   tags: "",
   stock: "0",
-  is_active: true,
+  is_active: false,
 }
 
 const inputClass =
@@ -528,7 +528,7 @@ export default function AdminProductsPage() {
       images: preservedImages,
       videos,
       tags,
-      stock: existingProduct ? existingProduct.stock : stock,
+      stock: existingProduct ? existingProduct.stock : 0,
       is_active: form.is_active,
       updated_at: new Date().toISOString(),
     }
@@ -584,7 +584,7 @@ export default function AdminProductsPage() {
 
       if (result.error) throw result.error
 
-      setNotice(editingId ? "Product updated successfully." : "Product added successfully.")
+      setNotice(editingId ? "Product updated successfully." : "Product added with zero stock. Receive inventory through Purchases before selling.")
       setFormOpen(false)
       setEditingId(null)
       setForm(emptyForm)
@@ -633,12 +633,12 @@ export default function AdminProductsPage() {
 
   async function deleteProduct(product: Product) {
     if (role !== "admin") {
-      setError("Only an administrator can permanently delete products.")
+      setError("Only an administrator can archive products.")
       return
     }
 
     const confirmed = window.confirm(
-      `Remove "${product.name}" from inventory? If it has past orders, it will be hidden instead of permanently deleted to preserve order history.`
+      `Archive "${product.name}"? It will be hidden from shoppers and its inventory history will be preserved.`
     )
 
     if (!confirmed) return
@@ -664,43 +664,18 @@ export default function AdminProductsPage() {
         .maybeSingle()
 
       if (roleError || staff?.role !== "admin") {
-        setError("Only an administrator can permanently delete products.")
+        setError("Only an administrator can archive products.")
         return
       }
 
-      // Preserve order history: products referenced by past orders are archived
-      // instead of hard-deleted, so invoices and order items remain intact.
-      const { data: linkedItems, error: linkedItemsError } = await supabase
-        .from("order_items")
-        .select("id")
-        .eq("product_id", product.id)
-        .limit(1)
-
-      if (linkedItemsError) throw linkedItemsError
-
-      if (linkedItems?.length) {
-        const { error: archiveError } = await supabase
-          .from("products")
-          .update({ is_active: false, updated_at: new Date().toISOString() })
-          .eq("id", product.id)
-
-        if (archiveError) throw archiveError
-        setNotice("This product is part of order history, so it was hidden from the storefront instead of being permanently deleted.")
-      } else {
-        const { error: deleteError } = await supabase
-          .from("products")
-          .delete()
-          .eq("id", product.id)
-
-        if (deleteError) throw deleteError
-        setNotice("Product permanently deleted.")
-      }
-
+      const { error: archiveError } = await supabase.from("products").update({is_active:false,updated_at:new Date().toISOString()}).eq("id",product.id).select("id").single()
+      if (archiveError) throw archiveError
+      setNotice("Product archived. Inventory and order history have been preserved.")
       await loadProducts()
     } catch (err) {
       setError(
         err instanceof Error
-          ? `Could not delete product: ${err.message}`
+          ? `Could not archive product: ${err.message}`
           : "Could not delete product."
       )
     }
@@ -1033,11 +1008,11 @@ export default function AdminProductsPage() {
                   step="1"
                   value={form.stock}
                   onChange={(event) => updateField("stock", event.target.value)}
-                  disabled={Boolean(editingId)}
+                  disabled
                   required
                 />
                 <span className="mt-1 block text-[11px] text-white/40">
-                  {editingId ? "Use Adjust stock in the catalogue so each change is recorded with a reason." : "Opening stock for a new product."}
+                  {editingId ? "Use Adjust stock in the catalogue so each change is recorded with a reason." : "New listings start at zero. Receive inventory through Purchases so supplier costs are recorded."}
                 </span>
               </label>
 
@@ -1372,12 +1347,12 @@ export default function AdminProductsPage() {
                             {role === "admin" && <button
                               type="button"
                               onClick={() => void deleteProduct(product)}
-                              aria-label={`Delete ${product.name}`}
-                              title="Permanently delete product"
+                              aria-label={`Archive ${product.name}`}
+                              title="Archive product and retain history"
                               className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-red-400/25 px-2.5 text-xs font-medium text-red-200 transition hover:bg-red-400/10 hover:text-red-100"
                             >
                               <Trash2 className="size-3.5" />
-                              <span>Delete</span>
+                              <span>Archive</span>
                             </button>}
 
                           </div>

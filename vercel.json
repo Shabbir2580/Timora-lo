@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "timora-release-check": false
+    }
+  }
+}
