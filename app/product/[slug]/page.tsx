@@ -81,7 +81,7 @@ function toProduct(row: DatabaseProduct): Product {
 
   const stockCount = Number(row.stock)
   const category = row.category?.trim() || "Accessories"
-  const image = row.image_url || row.images?.[0] || "/timora/watch.png"
+  const image = row.image_url || row.images?.[0] || "/placeholder.svg"
 
   const stock: StockState =
     stockCount <= 0
@@ -113,7 +113,7 @@ function toProduct(row: DatabaseProduct): Product {
     stockCount,
     deliveryBy: "Delivery estimate shown at checkout",
     freeDelivery: false,
-    returnDays: 7,
+    returnDays: 0,
     colors: [],
     highlights: [],
     specs: [],

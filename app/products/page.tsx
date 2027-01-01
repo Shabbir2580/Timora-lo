@@ -11,6 +11,7 @@ import { SearchBar } from "@/components/store/search-bar"
 import { RetryButton } from "@/components/store/retry-button"
 import { AdPlacement } from "@/components/store/ad-placement"
 import { createClient } from "@/lib/supabase/server"
+import { categorySlugFor, matchesCatalogueCategory } from "@/lib/catalogue-category"
 
 type QueryValue = string | string[] | undefined
 type ProductsPageProps = {
@@ -46,7 +47,7 @@ type DatabaseProduct = {
 
 function toProduct(row: DatabaseProduct): Product {
   const category = row.category?.trim() || "Accessories"
-  const categorySlug = category.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+  const categorySlug = categorySlugFor(category)
   const price = Number(row.price)
   const mrp = row.compare_at_price == null ? price : Number(row.compare_at_price)
   const stockCount = Number(row.stock)
@@ -108,7 +109,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   }
   const query = (params.q ?? "").trim().toLowerCase()
   const dealsOnly = params.deals === "1"
-  const categorySlug = (params.category ?? "").trim().toLowerCase()
+  const categorySlug = categorySlugFor((params.category ?? "").slice(0,100))
   const sort = (params.sort ?? "newest").trim().toLowerCase()
   const minPrice = params.minPrice?.trim() ? Number(params.minPrice) : null
   const maxPrice = params.maxPrice?.trim() ? Number(params.maxPrice) : null
@@ -220,14 +221,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     const searchTerms = query.split(/\s+/).filter(Boolean)
     const matchesQuery = searchTerms.length === 0 || searchTerms.every((term) => searchableText.includes(term))
     const matchesDeals = !dealsOnly || product.badges.includes("SALE")
-    const productCategorySlug = product.categorySlug.toLowerCase()
-    const categoryAliases = new Map<string, string[]>([
-      ["attar", ["attar", "ittar", "attar-ittar", "fragrance", "perfume-oils"]],
-      ["headphones", ["headphones", "earbuds", "speakers", "audio", "audio-accessories"]],
-      ["accessories", ["accessories", "keyboards", "lifestyle-accessories"]],
-    ])
-    const aliases = categoryAliases.get(categorySlug)
-    const matchesCategory = !categorySlug || (aliases ? aliases.includes(productCategorySlug) : productCategorySlug === categorySlug)
+    const matchesCategory = matchesCatalogueCategory(categorySlug,product.categorySlug)
     const matchesMinPrice = validMinPrice === null || product.price >= validMinPrice
     const matchesMaxPrice = validMaxPrice === null || product.price <= validMaxPrice
     const matchesStock = !inStockOnly || product.stock !== "out_of_stock"

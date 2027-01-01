@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { planReorder } from "../lib/reorder.ts"
+import { categorySlugFor, matchesCatalogueCategory } from "../lib/catalogue-category.ts"
 import { getShippingDraft, updateShippingDraft, removeShippingDraft, matchesOrderWorkFilter } from "../lib/order-workflow.ts"
 import { makeCsv } from "../lib/csv.ts"
 
@@ -38,3 +39,11 @@ assert.equal(matchesOrderWorkFilter(order("confirmed","cod","pending"),"confirme
 assert.equal(matchesOrderWorkFilter(order("confirmed","cod","pending"),"integrity",true),true)
 assert.equal(makeCsv([["  =1", "\uFEFF=2", -3]]), '"\'  =1","\'\uFEFF=2","-3"')
 console.log("Repeat-purchase, per-order shipping drafts, queue and CSV checks passed.")
+
+assert.equal(categorySlugFor("  Attar & Ittar  "),"attar-ittar")
+assert.equal(matchesCatalogueCategory("attar","Perfume"),true)
+assert.equal(matchesCatalogueCategory("Perfume","Fragrance"),true)
+assert.equal(matchesCatalogueCategory("Watches","Bags"),false)
+assert.equal(matchesCatalogueCategory("headphones","Earbuds"),true)
+assert.equal(matchesCatalogueCategory("constructor","Watches"),false)
+assert.equal(matchesCatalogueCategory("All","Electronics"),true)

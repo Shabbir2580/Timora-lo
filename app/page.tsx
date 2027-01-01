@@ -4,6 +4,7 @@ import Link from "next/link"
 import { SmartImage } from "@/components/store/smart-image"
 import { ProductCard } from "@/components/store/product-card"
 import type { Product } from "@/lib/data"
+import { categorySlugFor, matchesCatalogueCategory } from "@/lib/catalogue-category"
 import { AdPlacement } from "@/components/store/ad-placement"
 import { SearchBar } from "@/components/store/search-bar"
 import { MobileBottomNav } from "@/components/store/mobile-bottom-nav"
@@ -63,7 +64,7 @@ type FeaturedProduct = {
 function toStoreProduct(row: FeaturedProduct): Product {
   const stockCount = Math.max(0,row.stock)
   return {id:row.id,slug:row.slug,name:row.name,brand:"Timora",category:row.category,
-    categorySlug:row.category.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),
+    categorySlug:categorySlugFor(row.category),
     price:row.price,mrp:row.oldPrice??row.price,rating:0,reviewCount:0,image:row.image,images:row.images,
     badges:row.oldPrice!==null?["SALE"]:[],tags:row.tags,verified:false,
     stock:stockCount===0?"out_of_stock":stockCount<=5?"low_stock":"in_stock",stockCount,
@@ -119,11 +120,13 @@ export default function HomePage() {
       setCatalogueState("loading")
       try {
         const supabase = createClient()
+        // Read a bounded catalogue so category filters aren't limited to the first eight arrivals.
         const { data, error } = await supabase.from("products")
           .select("id,name,slug,category,description,price,compare_at_price,image_url,images,tags,stock,created_at,is_active")
           .eq("is_active", true)
           .order("created_at", { ascending: false })
-          .limit(8)
+          .order("id", { ascending: true })
+          .limit(100)
         if (error) throw error
         if (!active) return
         if (data?.length) {
@@ -165,17 +168,8 @@ export default function HomePage() {
   }, [catalogueAttempt])
 
   const filteredProducts = useMemo(() => {
-    return featuredProducts.filter((product) => {
-      const categoryName = product.category.trim().toLowerCase()
-      const matchesCategory =
-        activeCategory === "All" ||
-        categoryName === activeCategory.toLowerCase() ||
-        (activeCategory === "Headphones" && ["headphones", "earbuds", "speakers", "audio", "audio accessories"].includes(categoryName)) ||
-        (activeCategory === "Accessories" && ["accessories", "keyboards", "lifestyle accessories"].includes(categoryName)) ||
-        (activeCategory === "Attar" && ["attar", "ittar", "attar & ittar", "fragrance", "perfume oils"].includes(categoryName))
-      return matchesCategory
-    })
-  }, [activeCategory, featuredProducts])
+    return featuredProducts.filter(product => activeCategory === "All" || matchesCatalogueCategory(activeCategory,product.category))
+    }, [activeCategory, featuredProducts])
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#0b0b0a] pb-[calc(4rem+env(safe-area-inset-bottom))] text-[#f5f1e8] lg:pb-0">
@@ -487,8 +481,10 @@ export default function HomePage() {
 
         {catalogueState === "loading" && <div role="status" className="mt-5"><p className="sr-only">Loading featured products</p><div aria-hidden="true" className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">{Array.from({length:4},(_,index)=><div key={index} className="animate-pulse space-y-3 motion-reduce:animate-none"><div className="aspect-[4/4.8] rounded-xl bg-white/[0.06]"/><div className="h-3 w-3/4 rounded bg-white/10"/><div className="h-3 w-1/3 rounded bg-white/10"/></div>)}</div></div>}
         {catalogueState === "ready" && <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
-          {filteredProducts.map(product => <ProductCard key={product.id} product={toStoreProduct(product)} />)}
+          {filteredProducts.slice(0,8).map(product => <ProductCard key={product.id} product={toStoreProduct(product)} />)}
         </div>}
+
+        {catalogueState === "ready" && filteredProducts.length > 8 && <Link href={activeCategory === "All" ? "/products" : `/products?category=${encodeURIComponent(categorySlugFor(activeCategory))}`} className="mx-auto mt-6 flex min-h-11 w-fit items-center justify-center gap-2 rounded-lg border border-[#c9a96e]/40 px-5 text-sm font-semibold text-[#dfc797]">View all {activeCategory === "All" ? "products" : activeCategory} <ArrowRight size={15}/></Link>}
 
         {catalogueState === "error" && <div role="alert" className="mt-5 rounded-2xl border border-amber-300/25 bg-amber-300/[0.04] p-6 text-center"><p className="font-medium text-[#f5f1e8]">The catalogue is temporarily unavailable.</p><p className="mt-2 text-sm text-white/65">Please try again. Your saved shopping bag is not affected.</p><button type="button" onClick={()=>setCatalogueAttempt(v=>v+1)} className="mt-4 min-h-11 rounded-lg bg-[#c9a96e] px-5 text-sm font-semibold text-[#17130c]">Try again</button></div>}
         {catalogueState === "empty" && <p role="status" className="mt-5 rounded-2xl border border-white/15 p-8 text-center text-sm text-white/70">Our collection is being refreshed. Browse the categories or check back for new arrivals.</p>}
@@ -512,7 +508,7 @@ export default function HomePage() {
 
       {/* Merchandising collections */}
       {[
-        { title: "Best sellers", eyebrow: "Customer favourites", description: "Standout pieces worth coming back to.", matches: ["best seller", "bestseller", "best-seller"] },
+        { title: "Best sellers", eyebrow: "Customer favourites", description: "Standout pieces worth coming back to.", matches: ["best seller", "bestseller", "best-seller", "best selling", "best-selling"] },
         { title: "Trending now", eyebrow: "The current edit", description: "Fresh finds selected for your everyday rotation.", matches: ["trending", "trending now", "popular"] },
       ].map((collection) => {
         const collectionProducts = featuredProducts.filter((product) =>

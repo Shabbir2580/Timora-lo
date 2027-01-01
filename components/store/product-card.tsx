@@ -32,7 +32,7 @@ export function ProductCard({ product }: { product: Product }) {
   const bagQuantity = lines.filter(line=>line.product.id===product.id).reduce((sum,line)=>sum+line.quantity,0)
   const added = bagQuantity > 0
   const atLimit = !outOfStock && bagQuantity >= limit
-  const explicitlyOnSale = (product.tags ?? []).some((tag) => tag.trim().toLowerCase() === "sale")
+  const explicitlyOnSale = (product.tags ?? []).some((tag) => tag.trim().toLowerCase() === "sale") && Number.isFinite(product.mrp) && Number.isFinite(product.price) && product.mrp > product.price && product.price >= 0
   const discountPercent = explicitlyOnSale && product.mrp > product.price && product.mrp > 0
     ? Math.round(((product.mrp - product.price) / product.mrp) * 100)
     : 0
@@ -188,7 +188,7 @@ export function ProductCard({ product }: { product: Product }) {
           <div className="flex flex-col justify-center p-5 sm:p-8">
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#d4af37]">{product.category || product.brand}</p>
             <h2 id={`quick-view-title-${product.id}`} className="mt-2 pr-8 text-xl font-semibold leading-snug text-[#f5f1e8] sm:text-2xl">{product.name}</h2>
-            <div className="mt-3"><Rating value={product.rating} count={product.reviewCount} /></div>
+            {product.reviewCount > 0 && <div className="mt-3"><Rating value={product.rating} count={product.reviewCount} /></div>}
             <div className="mt-3"><Price price={product.price} mrp={product.mrp} sale={explicitlyOnSale} /></div>
             <p className="mt-4 line-clamp-4 text-sm leading-6 text-white/65">{product.description || "Explore the details of this curated Timora product."}</p>
             <p className="mt-4 text-xs text-white/55">{isPreview ? "Preview listing · ordering is disabled" : outOfStock ? "Currently unavailable" : product.stock === "low_stock" ? `Limited availability · ${product.stockCount} listed remaining` : "Availability confirmed on the product page"}</p>

@@ -31,7 +31,7 @@ function toLiveProduct(row: LiveReorderProduct): Product | null {
   return {
     id: row.id, slug: row.slug, name: row.name, brand: "Timora", category,
     categorySlug: category.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-    price, mrp, rating: 0, reviewCount: 0, image, images: [image], tags, badges,
+    price, mrp, rating: 0, reviewCount: 0, image, images: Array.from(new Set([image,...(row.images ?? [])].filter((value): value is string=>typeof value==="string"&&Boolean(value.trim())))).slice(0,6), tags, badges,
     verified: false, stock, stockCount: row.stock, deliveryBy: "Check delivery at checkout",
     freeDelivery: false, returnDays: 0, colors: [], highlights: [], specs: [], box: [],
     warranty: "See product details", description: row.description || "", reviews: [],
