@@ -30,6 +30,8 @@ Replay on a NEW empty database, in this order (each step is a separate transacti
 9. `supabase/bootstrap/006_finance_permissions.sql`
 10. `supabase/bootstrap/007_inventory_fifo.sql`
 11. `supabase/bootstrap/008_finance_precision.sql`
+12. `supabase/bootstrap/009_supplier_returns.sql`
+13. `supabase/bootstrap/010_customer_returns.sql`
 
 The store profile bootstrap replaces the malformed legacy invoice migration for clean installations. The catalogue bootstrap permits zero-stock creation and metadata changes by authorized staff only. Stock adjustments, permanent product deletion and order/payment mutations remain disabled pending FIFO, audit and checkout installation. Do not configure Vercel production keys yet.
 
@@ -61,3 +63,12 @@ Mumbai has 23 RLS-enabled public application tables. The current remote migratio
 - 20270101045330 timora_audited_inventory_and_fifo
 - 20270101045425 timora_finance_precision_and_role_revocation
 The employee RPC wrappers preserve role checks and have passed SQL tests. Staff permissions are linked to current staff membership with cascading revocation. Private product costs, supplier receipts, inventory movement audit history, FIFO batch allocations, expense records and financial summary RPCs are installed. Test transactions confirmed receipt stock and overhead totals, duplicate invoice rejection, FIFO allocation and cancellation batch restoration, audited stock adjustment, customer cost isolation, exact paid-order FIFO totals, and permanent employee permission revocation. No live order RPCs have been activated. The final security advisor returned zero findings; this does not certify all production security. All fixtures rolled back. Only the Timora profile seed remains. No Vercel configuration changed. Next: supplier returns/writeoffs, customer returns/refund, coupons/reviews, marketing, checkout and real authentication tests. Reconciled bootstrap sources against main 17a660403583a7c19913dd2db5d8aa3dea5ee62f without publishing.
+
+
+## Returns and write-offs — 1 January 2027
+Installed 29 RLS-enabled public tables and 13 remote migrations. Latest migration records:
+- 20270101045646 timora_supplier_returns_and_writeoffs
+- 20270101045749 timora_customer_returns_and_inspection
+The supplier returns bootstrap skips a malformed superseded legacy function, rejects NULL item arrays, restricts supplier returns to original supplier batches, and bounds stock audit descriptions. Tested supplier identity, stock and batch reduction, audit entries, private cost access and invalid input rejection.
+Customer returns use role-checked RPCs for item-level claims, inspection, quarantine, releases, and manual refund records. The original refund guard now includes prior refunds even after closure. Tests confirmed nonowner rejection, private notes and costs, cumulative claims, quarantine release limits, restocking, refund reference requirement and cumulative refund cap. All temporary transactions rolled back. No gateway refund execution, checkout or live payment verification performed. Manual references are operator-supplied evidence, not independently verified bank transfers. Security advisor returned no findings at this stage.
+Remaining: gateway refund reconciliation, coupons/reviews, marketing, verified checkout, real owner registration, browser/build checks and production cutover. Prepared UI and database changes remain unpublished; no new deployment triggered.
